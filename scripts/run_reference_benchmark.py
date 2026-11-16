@@ -70,7 +70,7 @@ ALL_METHODS = ["mcmctree", "lsd2", "r8s", "treepl", "pathd8", "wlogdate", "mdcat
 # Per-method CLI arguments used for the shipped benchmark. They are deliberately
 # modest so that the whole matrix finishes in minutes on a laptop, while still
 # exercising the real engine (no mocks, no dry-runs). Anything reduced from the
-# tool default is documented in docs/TEST_RESULTS.md.
+# tool default is documented in the method adapters.
 DEFAULT_METHOD_ARGS: Dict[str, List[str]] = {
     "mcmctree": [
         "--method-args",

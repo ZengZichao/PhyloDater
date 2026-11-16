@@ -3,8 +3,7 @@
 Runs the same ML-branch-length benchmark tree through pyr8s in three configurations
 and prints the ages of the calibrated nodes, to establish whether a ``constrain``
 range is enforced, advisory, or ignored. This is the evidence behind the
-"pyr8s ranges are advisory" disclosure in ``phylodater/adapters/r8s_pyr8s_method.py``
-and docs/TEST_RESULTS.md.
+"pyr8s ranges are advisory" disclosure in ``phylodater/adapters/r8s_pyr8s_method.py``.
 
 Usage:  python scripts/probe_pyr8s_constraints.py     (requires the pyr8s package)
 """

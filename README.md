@@ -140,7 +140,7 @@ commands: [docs/EXTERNAL_TOOLS.md](docs/EXTERNAL_TOOLS.md).
 > **Note on r8s vs pyr8s**: if the Python package `pyr8s` is importable, PhyloDater
 > uses it through its native API — which implements **NPRS only**, so a configured
 > `method: PL` is ignored with a warning, and `CONSTRAIN`-style ranges are advisory
-> rather than enforced (measured; see [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md) §2.2).
+> rather than enforced (measured on the release validation host).
 > Without `pyr8s`, PhyloDater falls back to the command-line `r8s` binary given by
 > `r8s_bin`.
 
@@ -701,7 +701,7 @@ deps: BioPython=1.87, ETE3=3.1.3, DendroPy=5.0.8, NumPy=2.4.6
 ### Tested Environments
 
 The release validation ran on Python 3.12.14 in a conda environment holding all
-seven engines; see [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md) §1 for the full
+seven engines; see [docs/EXTERNAL_TOOLS.md](docs/EXTERNAL_TOOLS.md) for the full
 inventory (OS, library versions, engine versions and their provenance). The suite
 is portable: `python -m pytest tests` passes with fewer engines installed, because
 each engine-dependent test skips with an explicit reason instead of failing.
@@ -769,13 +769,13 @@ phylodater/
 │   ├── run_reference_benchmark.py   # the official, ground-truth-scored benchmark
 │   ├── check_docs.py                # bilingual policy + link gate
 │   ├── generate_checksums.py        # dataset checksum manifests
-│   ├── probe_pyr8s_constraints.py   # pyr8s capability probe (results in docs)
+│   ├── probe_pyr8s_constraints.py   # pyr8s capability probe
 │   ├── tier1_manual_comparison.py   # manual-vs-wrapper experiment
 │   └── degradation_experiment.py    # constraint-degradation experiment
 ├── tutorials/               # Jupyter quick-start (EN + _CN notebook)
 └── docs/                    # Documentation (English canonical + _CN Chinese)
-    ├── ARCHITECTURE.md / ARCHITECTURE_DECISIONS.md / ERROR_CODES.md
-    ├── EXTERNAL_TOOLS.md / TESTING.md / TEST_RESULTS.md / CONDA_PACKAGING.md
+    ├── ARCHITECTURE.md / ERROR_CODES.md
+    ├── EXTERNAL_TOOLS.md / TESTING.md / CONDA_PACKAGING.md
 ```
 
 ## Testing and Validation
@@ -783,7 +783,6 @@ phylodater/
 | what | where |
 |------|-------|
 | How the software is tested, and why (methodology, gates, reproducing commands) | [docs/TESTING.md](docs/TESTING.md) |
-| Measured results: all seven engines, accuracy against simulated ground truth, determinism, defects found and fixed | [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md) |
 | Ground-truth dataset + generator + archived results | [`test-data/benchmark/`](test-data/benchmark/) |
 | Reproduce the whole benchmark | `python scripts/run_reference_benchmark.py` |
 | How each external engine was obtained (versions, checksums, source builds) | [docs/EXTERNAL_TOOLS.md](docs/EXTERNAL_TOOLS.md) |
@@ -815,10 +814,10 @@ python scripts/run_reference_benchmark.py   # seven engines vs ground truth
 
 - [Quick Start Guide](QUICKSTART.md)
 - [Documentation index](docs/README.md)
-- [Testing guide](docs/TESTING.md) and [test results](docs/TEST_RESULTS.md)
+- [Testing guide](docs/TESTING.md)
 - [External dating engines](docs/EXTERNAL_TOOLS.md)
 - [API Reference](docs/api/)
-- [Architecture](docs/ARCHITECTURE.md) · [design decisions](docs/ARCHITECTURE_DECISIONS.md) · [error codes](docs/ERROR_CODES.md)
+- [Architecture](docs/ARCHITECTURE.md) · [error codes](docs/ERROR_CODES.md)
 - [Contributing Guide](CONTRIBUTING.md)
 
 Every document exists in English (canonical, shown first) and Chinese

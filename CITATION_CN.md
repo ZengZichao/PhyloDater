@@ -70,8 +70,8 @@ CITATION.cff 解析器和 Zotero 都能直接读取。
 
 一个定年结果是 PhyloDater 与真正算出它的那个引擎共同产出的，两者都要引用。
 各引擎支持（以及在渲染中丢失）哪些校准语义，按方法逐条记在
-[docs/TESTING_CN.md](docs/TESTING_CN.md) §8，并在
-[docs/TEST_RESULTS_CN.md](docs/TEST_RESULTS_CN.md) 中给出实测。
+[docs/TESTING_CN.md](docs/TESTING_CN.md) §8，引擎版本与来源见
+[docs/EXTERNAL_TOOLS_CN.md](docs/EXTERNAL_TOOLS_CN.md)。
 
 ## 许可证
 

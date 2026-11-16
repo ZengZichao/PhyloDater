@@ -23,9 +23,7 @@ Every document in this repository exists in **two** versions:
 | [../QUICKSTART.md](../QUICKSTART.md) | five-minute walkthrough, common workflows, troubleshooting |
 | [EXTERNAL_TOOLS.md](EXTERNAL_TOOLS.md) | how each dating engine was obtained, version provenance, source builds, Docker coverage |
 | [TESTING.md](TESTING.md) | how the software is tested: layers, ground-truth benchmark design, scoring rules, acceptance gates, reproduction |
-| [TEST_RESULTS.md](TEST_RESULTS.md) | measured results for all seven engines, accuracy vs simulated truth, determinism, defects found and fixed |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | package layout and module responsibilities |
-| [ARCHITECTURE_DECISIONS.md](ARCHITECTURE_DECISIONS.md) | the ADR log: what was decided, why, and what was rejected |
 | [ERROR_CODES.md](ERROR_CODES.md) | exit codes and error classes with their meanings |
 | [CONDA_PACKAGING.md](CONDA_PACKAGING.md) | packaging PhyloDater (and its engines) for conda |
 | [../CONTRIBUTING.md](../CONTRIBUTING.md) | development setup, code style, test and documentation requirements |

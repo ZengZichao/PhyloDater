@@ -73,8 +73,7 @@ phylodater check                          # 26 项环境自检
 
 新增一种定年方法，就意味着要为它补一次真值运行：`python scripts/run_reference_benchmark.py`
 会拿 `test-data/benchmark/` 的仿真真值为每个方法打分——验收门槛见
-[docs/TESTING_CN.md](docs/TESTING_CN.md)，当前数值见
-[docs/TEST_RESULTS_CN.md](docs/TEST_RESULTS_CN.md)。
+[docs/TESTING_CN.md](docs/TESTING_CN.md)。
 
 ### 4. 代码格式化、Lint 与类型检查
 

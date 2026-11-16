@@ -37,9 +37,9 @@ tests/validation/
 | `tests/validation` | release validation: real engines, end-to-end | required; tests skip with a reason when absent |
 | `test-data/benchmark` + `scripts/run_reference_benchmark.py` | **accuracy** against simulated ground truth | required |
 
-The measured outcome of this suite is documented in
-[docs/TEST_RESULTS.md](../../docs/TEST_RESULTS.md) — there is deliberately no
-second, easily-stale results file inside this directory.
+The measured outcome of this suite was recorded during the release validation
+campaign — there is deliberately no second, easily-stale results file inside
+this directory.
 
 ## Running
 

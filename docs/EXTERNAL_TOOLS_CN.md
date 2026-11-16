@@ -3,7 +3,7 @@
 # 外部定年引擎
 
 PhyloDater 是一个编排层：每一个 `dating` 方法都把真正的估算交给一个外部引擎。
-本文记录了 [TEST_RESULTS_CN.md](TEST_RESULTS_CN.md) 中随包发布的测试结果所对应的
+本文记录了发布验证所对应的
 **每一个引擎的确切获取方式与验证过程**——定年结果的可复现性，取决于产出它的
 那个二进制文件。
 
@@ -160,12 +160,11 @@ PATHd8 不打印版本横幅、也不接受 `--version`，因此 PhyloDater 改�
 > 在 `phylodater/phylodater:complete` 里运行 `--method treepl`、`--method r8s`、
 > `--method wlogdate` 或 `--method mdcat`，会在 `validate_environment()` 处以缺少可执行文件的
 > 错误失败，`phylodater check` 也会把这四个引擎报告为不可用。
-> [TEST_RESULTS_CN.md](TEST_RESULTS_CN.md) §1.1 中那份确实执行了全部七个引擎的发布基准，是在
+> 那份确实执行了全部七个引擎的发布基准，是在
 > §2 的 conda 环境里跑的——**不是**在这个镜像里。[`Dockerfile`](../Dockerfile) 中 `complete`
 > stage 的顶部有一段醒目注释块，在构建镜像的读者能看到的地方记录了同样的事实。
 
 ---
 
 *另见：[TESTING_CN.md](TESTING_CN.md)（引擎如何被验证）、
-[TEST_RESULTS_CN.md](TEST_RESULTS_CN.md)（实测结果）、
 [English version](EXTERNAL_TOOLS.md)。*

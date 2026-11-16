@@ -23,9 +23,7 @@
 | [../QUICKSTART_CN.md](../QUICKSTART_CN.md) | 五分钟上手、常见工作流、故障排查 |
 | [EXTERNAL_TOOLS_CN.md](EXTERNAL_TOOLS_CN.md) | 各定年引擎的获取方式、版本溯源、源码构建、Docker 覆盖情况 |
 | [TESTING_CN.md](TESTING_CN.md) | 如何测试：分层、带真值基准的设计、评分规则、验收门槛、复现命令 |
-| [TEST_RESULTS_CN.md](TEST_RESULTS_CN.md) | 七个引擎的实测结果、对仿真真值的精度、确定性、发现并修复的缺陷 |
 | [ARCHITECTURE_CN.md](ARCHITECTURE_CN.md) | 包结构与模块职责 |
-| [ARCHITECTURE_DECISIONS_CN.md](ARCHITECTURE_DECISIONS_CN.md) | ADR 记录：决定了什么、为什么、拒绝了什么 |
 | [ERROR_CODES_CN.md](ERROR_CODES_CN.md) | 退出码与异常类含义 |
 | [CONDA_PACKAGING_CN.md](CONDA_PACKAGING_CN.md) | 为 conda 打包 PhyloDater（及其引擎） |
 | [../CONTRIBUTING_CN.md](../CONTRIBUTING_CN.md) | 开发环境、代码风格、测试与文档要求 |

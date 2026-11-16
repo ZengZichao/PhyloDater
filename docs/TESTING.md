@@ -3,8 +3,8 @@
 # Testing Guide
 
 This document specifies **how PhyloDater is tested**, why each test is designed
-the way it is, and how to reproduce every result quoted in
-[TEST_RESULTS.md](TEST_RESULTS.md). It is part of the released package: the test
+the way it is, and how to reproduce every result. It is part of the released
+package: the test
 data, the harness, the expectations and the measured results ship together so that
 a reviewer can re-run the validation without reconstructing it.
 
@@ -264,11 +264,11 @@ Each defect found by this test work is pinned by a test, so the fix cannot rot:
   specific; the tests skip cleanly when the binary is absent.
 * **CI intervals are engine-specific.** `comparison_plot.png`/`comparison_table.tsv`
   mark cells without an interval rather than drawing them as zero-length bars.
-* **Accuracy numbers are dataset-specific.** The MAE values in
-  [TEST_RESULTS.md](TEST_RESULTS.md) describe this 13-taxon, 3 kb, strict-clock
-  simulation. They are not a general accuracy claim about the methods.
+* **Accuracy numbers are dataset-specific.** The measured MAE values describe
+  this 13-taxon, 3 kb, strict-clock simulation. They are not a general accuracy
+  claim about the methods.
 
 ---
 
-*See also: [TEST_RESULTS.md](TEST_RESULTS.md), [EXTERNAL_TOOLS.md](EXTERNAL_TOOLS.md),
+*See also: [EXTERNAL_TOOLS.md](EXTERNAL_TOOLS.md),
 [Chinese version](TESTING_CN.md).*

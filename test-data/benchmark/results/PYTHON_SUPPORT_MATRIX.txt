@@ -88,8 +88,8 @@ Commands actually run, for each of 3.8/3.9/3.10/3.11/3.12/3.13/3.14:
   required to the optional section -- so on 3.13/3.14 the ete3 row now reports
   an optional-dependency note instead of failing the run -- and (ii) added the
   emd (MD-Cat) and pyr8s probes, so the entry count is 26, not 24. The current
-  numbers are in docs/TEST_RESULTS.md section 5 and, verbatim, in
-  test-data/benchmark/results/validation_log.txt. What stays valid here is the
+  numbers are in test-data/benchmark/results/validation_log.txt. What stays
+  valid here is the
   version-sensitivity conclusion: only the ete3 row differed across 3.8/3.12/
   3.13/3.14.
 

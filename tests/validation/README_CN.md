@@ -30,8 +30,7 @@ tests/validation/
 | `tests/validation` | 发布验证：真实引擎、端到端 | 需要；引擎缺失时带原因跳过 |
 | `test-data/benchmark` + `scripts/run_reference_benchmark.py` | 对仿真真值的**精度**评分 | 需要 |
 
-本套件的实测结论记录在 [docs/TEST_RESULTS_CN.md](../../docs/TEST_RESULTS_CN.md)——
-本目录内刻意不再保留第二份容易过期的结果文件。
+本套件的实测结论记录在发布验证活动中——本目录内刻意不再保留第二份容易过期的结果文件。
 
 ## 运行方式
 

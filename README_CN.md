@@ -136,8 +136,7 @@ pip install -e .
 
 > **r8s 与 pyr8s 说明**：若 `pyr8s` 可导入，PhyloDater 会优先通过其原生 API 调用——
 > 它**只实现 NPRS**，因此配置里的 `method: PL` 会被忽略并告警；且其 `CONSTRAIN` 区间
-> 只是参考值而不会被强制执行（实测，见
-> [docs/TEST_RESULTS_CN.md](docs/TEST_RESULTS_CN.md) §2.2）。若没有 `pyr8s`，则回退到
+> 只是参考值而不会被强制执行（在发布验证机上实测）。若没有 `pyr8s`，则回退到
 > 由 `r8s_bin` 指定的命令行 `r8s` 二进制。
 
 ### 使用 Conda
@@ -686,7 +685,7 @@ deps: BioPython=1.87, ETE3=3.1.3, DendroPy=5.0.8, NumPy=2.4.6
 ### 测试通过环境
 
 发布验证在 Python 3.12.14 的 conda 环境中完成，该环境装有全部七个引擎；操作系统、
-库版本、引擎版本及其来源见 [docs/TEST_RESULTS_CN.md](docs/TEST_RESULTS_CN.md) §1。
+库版本、引擎版本及其来源见 [docs/EXTERNAL_TOOLS_CN.md](docs/EXTERNAL_TOOLS_CN.md)。
 套件具备可移植性：在未装齐引擎的机器上运行 `python -m pytest tests` 仍然通过，因为
 依赖外部引擎的测试会带明确原因跳过而非失败。
 
@@ -751,13 +750,13 @@ phylodater/
 │   ├── run_reference_benchmark.py   # 官方基准，按真值打分
 │   ├── check_docs.py                # 双语政策与链接门禁
 │   ├── generate_checksums.py        # 数据集校验和清单
-│   ├── probe_pyr8s_constraints.py   # pyr8s 能力探测（结论进 docs）
+│   ├── probe_pyr8s_constraints.py   # pyr8s 能力探测
 │   ├── tier1_manual_comparison.py   # 手动 vs 包装层 对照实验
 │   └── degradation_experiment.py    # 约束降级实验
 ├── tutorials/               # Jupyter 快速上手（英文 + _CN 两份 notebook）
 └── docs/                    # 文档（英文权威 + _CN 中文）
-    ├── ARCHITECTURE.md / ARCHITECTURE_DECISIONS.md / ERROR_CODES.md
-    ├── EXTERNAL_TOOLS.md / TESTING.md / TEST_RESULTS.md / CONDA_PACKAGING.md
+    ├── ARCHITECTURE.md / ERROR_CODES.md
+    ├── EXTERNAL_TOOLS.md / TESTING.md / CONDA_PACKAGING.md
 ```
 
 ## 测试与验证
@@ -765,7 +764,6 @@ phylodater/
 | 内容 | 位置 |
 |------|------|
 | 如何测试以及为何这样测（方法、门槛、复现命令） | [docs/TESTING_CN.md](docs/TESTING_CN.md) |
-| 实测结果：七个引擎、对仿真真值的精度、确定性、发现并修复的缺陷 | [docs/TEST_RESULTS_CN.md](docs/TEST_RESULTS_CN.md) |
 | 带真值的数据集 + 生成脚本 + 归档结果 | [`test-data/benchmark/`](test-data/benchmark/) |
 | 复现整套基准 | `python scripts/run_reference_benchmark.py` |
 | 每个外部引擎的获取方式（版本、校验和、源码构建） | [docs/EXTERNAL_TOOLS_CN.md](docs/EXTERNAL_TOOLS_CN.md) |
@@ -797,10 +795,10 @@ python scripts/run_reference_benchmark.py   # 七个引擎对真值评分
 
 - [快速入门指南](QUICKSTART_CN.md)
 - [文档目录](docs/README_CN.md)
-- [测试指南](docs/TESTING_CN.md)与[测试结果](docs/TEST_RESULTS_CN.md)
+- [测试指南](docs/TESTING_CN.md)
 - [外部定年引擎](docs/EXTERNAL_TOOLS_CN.md)
 - [API 参考](docs/api/)
-- [架构](docs/ARCHITECTURE_CN.md) · [设计决策](docs/ARCHITECTURE_DECISIONS_CN.md) · [错误码](docs/ERROR_CODES_CN.md)
+- [架构](docs/ARCHITECTURE_CN.md) · [错误码](docs/ERROR_CODES_CN.md)
 - [贡献指南](CONTRIBUTING_CN.md)
 
 所有文档均有中英两个版本（中文版为 `*_CN.md`），其中英文为权威版本（并列时排在前面）。

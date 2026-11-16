@@ -20,8 +20,8 @@ stdout+stderr of that command. Non-zero exit codes are shown explicitly.
 
 Provenance notes:
   * This file is committed by the commit immediately following the HEAD recorded
-    above. Only markdown differed at capture time (the 'git status' block, plus the
-    CHANGELOG entries describing this round), so every command below ran against the
+    above. Only markdown differed at capture time (the 'git status' block), so every
+    command below ran against the
     same Python/test/benchmark code that is being released.
   * Everything between the command banners is raw terminal output; it was not
     filtered. Two header lines were completed by hand after the run: the isort

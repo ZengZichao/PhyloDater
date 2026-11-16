@@ -3,7 +3,7 @@
 # 测试指南
 
 本文说明 **PhyloDater 是如何被测试的**、每一项测试为何这样设计，以及如何复现
-[TEST_RESULTS_CN.md](TEST_RESULTS_CN.md) 中引用的全部结果。本文属于发布内容的一部分：
+全部结果。本文属于发布内容的一部分：
 测试数据、测试工装（harness）、预期判据与实测结果一并随包发布，评审者无需自行重建
 即可重跑整套验证。
 
@@ -235,10 +235,9 @@ PATHd8 交叉核验：按上游源码构建的二进制（Dockerfile 的配方�
 * **treePL 目前没有 conda/PyPI 包**，其安装与环境强相关；二进制缺失时测试会干净地跳过。
 * **置信区间由各引擎自行定义。** `comparison_plot.png` / `comparison_table.tsv`
   对没有区间的单元格做显式标记，而不是画成长度为 0 的误差条。
-* **精度数字只描述这份数据集。** [TEST_RESULTS_CN.md](TEST_RESULTS_CN.md) 中的 MAE
-  对应这份 13 分类单元、3 kb、严格钟仿真数据，**不是**对这些方法通用精度水平的断言。
+* **精度数字只描述这份数据集。** 实测的 MAE 对应这份 13 分类单元、3 kb、
+  严格钟仿真数据，**不是**对这些方法通用精度水平的断言。
 
 ---
 
-*另见：[TEST_RESULTS_CN.md](TEST_RESULTS_CN.md)、
-[EXTERNAL_TOOLS_CN.md](EXTERNAL_TOOLS_CN.md)、[English version](TESTING.md)。*
+*另见：[EXTERNAL_TOOLS_CN.md](EXTERNAL_TOOLS_CN.md)、[English version](TESTING.md)。*

@@ -1,7 +1,7 @@
 {
   "provenance": {
     "reconstructed": true,
-    "source": "repository documentation only: docs/TEST_RESULTS.md §1 and §1.1, test-data/benchmark/results/validation_log.txt, test-data/benchmark/results/PYTHON_SUPPORT_MATRIX.txt, pyproject.toml, Dockerfile, phylodater/adapters/*.py",
+    "source": "repository documentation only: test-data/benchmark/results/validation_log.txt, test-data/benchmark/results/PYTHON_SUPPORT_MATRIX.txt, pyproject.toml, Dockerfile, phylodater/adapters/*.py",
     "note": "This is a hand-reconstructed environment record, not the file emitted by phylodater.infrastructure.runtime_metadata.RuntimeMetadata.save(); the original examples/benchmark/runtime_metadata.json was a per-run product excluded by .gitignore and was not preserved. Only values evidenced in the files listed under 'source' are filled in; every field that could not be evidenced is null and named in 'gaps'. Rerun scripts/tier1_manual_comparison.py / scripts/degradation_experiment.py (or the pipeline) with the native tools installed to regenerate an authoritative file.",
     "generated": "2026-10-08",
     "pipeline_schema": null
@@ -19,7 +19,7 @@
     "kernel": "6.8.0-111-generic",
     "machine": "x86_64",
     "environment": "conda env 'phylodater'",
-    "source": "docs/TEST_RESULTS.md:20,22; test-data/benchmark/results/validation_log.txt:40 ('platform linux -- Python 3.12.14, pytest-9.1.1, pluggy-1.6.0')"
+    "source": "test-data/benchmark/results/validation_log.txt:40 ('platform linux -- Python 3.12.14, pytest-9.1.1, pluggy-1.6.0')"
   },
   "dependencies": {
     "biopython": "1.88",
@@ -33,7 +33,7 @@
     "psutil": null,
     "pytest": "9.1.1",
     "pytest-cov": "7.1.0",
-    "source": "docs/TEST_RESULTS.md:24-25 ('Core libraries' / 'Test framework' rows); the same eight core-library versions are the uv-resolved pins for Python 3.12 in PYTHON_SUPPORT_MATRIX.txt §1"
+    "source": "test-data/benchmark/results/PYTHON_SUPPORT_MATRIX.txt §1 (uv-resolved pins for Python 3.12)"
   },
   "external_tools": {
     "paml": {
@@ -44,7 +44,7 @@
       ],
       "version_recorded_in_release_validation": "MCMCTREE in paml version 4.10.10, 29 Jan 2026",
       "version_pinned_in_docker_complete_stage": "4.10.8",
-      "source": "phylodater/infrastructure/configuration.py:84; phylodater/adapters/mcmctree_method.py:5,83-92; docs/TEST_RESULTS.md:31; Dockerfile:95-101"
+      "source": "phylodater/infrastructure/configuration.py:84; phylodater/adapters/mcmctree_method.py:5,83-92; Dockerfile:95-101"
     },
     "iqtree": {
       "documented_verified_versions": [
@@ -53,32 +53,32 @@
       ],
       "version_recorded_in_release_validation": "IQ-TREE version 3.1.3 for Linux x86 64-bit built Jul 26 2026",
       "version_pinned_in_docker_complete_stage": "2.3.4",
-      "source": "phylodater/adapters/lsd2_method.py:9-10; docs/TEST_RESULTS.md:32; Dockerfile:103-108"
+      "source": "phylodater/adapters/lsd2_method.py:9-10; Dockerfile:103-108"
     },
     "pathd8": {
       "version": null,
-      "note": "PATHd8 prints no version banner (docs/TEST_RESULTS.md:221); Dockerfile:111-120 installs it from the official source without a pinned version",
-      "source": "docs/TEST_RESULTS.md:35,221"
+      "note": "PATHd8 prints no version banner; Dockerfile:111-120 installs it from the official source without a pinned version",
+      "source": "Dockerfile:111-120"
     },
     "treepl": {
       "version": "treePL version 1.0 (2.6.3 build)",
       "shipped_in_docker_complete_stage": false,
-      "source": "docs/TEST_RESULTS.md:34,219"
+      "source": "test-data/benchmark/results/validation_log.txt"
     },
     "r8s_pyr8s": {
       "version": "pyr8s 0.3.1 (NPRS only)",
       "shipped_in_docker_complete_stage": false,
-      "source": "docs/TEST_RESULTS.md:33"
+      "source": "test-data/benchmark/results/validation_log.txt"
     },
     "wlogdate": {
       "version": "wLogDate 1.0.2",
       "shipped_in_docker_complete_stage": false,
-      "source": "docs/TEST_RESULTS.md:36"
+      "source": "test-data/benchmark/results/validation_log.txt"
     },
     "mdcat": {
       "version": "1.0.1",
       "shipped_in_docker_complete_stage": false,
-      "source": "docs/TEST_RESULTS.md:37"
+      "source": "test-data/benchmark/results/validation_log.txt"
     }
   },
   "release_validation_tests": {
@@ -89,7 +89,7 @@
     "duration_seconds": 335.14,
     "line_coverage_percent_documented": 67.87,
     "self_test_checks": 26,
-    "source": "validation_log.txt:46,340-341; docs/TEST_RESULTS.md:162-167,186,190; README.md:700"
+    "source": "validation_log.txt:46,340-341; README.md:700"
   },
   "fig5_experiment": {
     "note": "The engines, wall times and seeds actually used for the Fig. 5 wrapper-vs-native and degradation runs were recorded only in the discarded per-run outputs (examples/benchmark/wrapper_rerun/, examples/benchmark/degradation/*_seed*/), which are git-ignored and were not preserved.",

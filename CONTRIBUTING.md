@@ -74,8 +74,7 @@ the suite stays runnable on a machine that has none of the seven engines install
 Adding a dating method means adding a ground-truth run for it too:
 `python scripts/run_reference_benchmark.py` scores every method against the
 simulated truth in `test-data/benchmark/` — see
-[docs/TESTING.md](docs/TESTING.md) for the gates and
-[docs/TEST_RESULTS.md](docs/TEST_RESULTS.md) for the current numbers.
+[docs/TESTING.md](docs/TESTING.md) for the gates.
 
 ### 4. Code formatting, linting and type checking
 

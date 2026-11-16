@@ -38,7 +38,7 @@ accession 风格。
 ## 已验证
 
 在参考环境中，七个方法用这些输入都能成功完成（引擎及其来源见
-[docs/TEST_RESULTS_CN.md](../docs/TEST_RESULTS_CN.md) §1.1）：
+[docs/EXTERNAL_TOOLS_CN.md](../docs/EXTERNAL_TOOLS_CN.md)）：
 
 ```bash
 for m in mcmctree lsd2 r8s treepl pathd8 wlogdate mdcat; do

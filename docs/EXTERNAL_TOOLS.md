@@ -4,8 +4,8 @@
 
 PhyloDater is a orchestration layer: every `dating` method delegates the actual
 estimation to an external engine. This document records **exactly** how each
-engine was obtained and verified for the released test results in
-[TEST_RESULTS.md](TEST_RESULTS.md), because a dating result is only as
+engine was obtained and verified for the released validation campaign, because
+a dating result is only as
 reproducible as the binary that produced it.
 
 All commands below were executed inside the conda environment `phylodater` with
@@ -172,8 +172,8 @@ table whenever the Dockerfile changes.
 > `--method treepl`, `--method r8s`, `--method wlogdate` or `--method mdcat` in
 > `phylodater/phylodater:complete` fails at `validate_environment()` with a
 > missing-executable error, and `phylodater check` reports those four engines as
-> unavailable. The release benchmark in [TEST_RESULTS.md](TEST_RESULTS.md) §1.1,
-> which does execute all seven engines, was run in the conda environment of §2 —
+> unavailable. The release benchmark, which does execute all seven engines, was
+> run in the conda environment of §2 —
 > **not** in this image. A prominent comment block at the top of the `complete`
 > stage in [`Dockerfile`](../Dockerfile) records the same facts where a reader
 > building the image will see them.
@@ -181,5 +181,4 @@ table whenever the Dockerfile changes.
 ---
 
 *See also: [TESTING.md](TESTING.md) (how the engines are validated),
-[TEST_RESULTS.md](TEST_RESULTS.md) (measured results),
 [Chinese version](EXTERNAL_TOOLS_CN.md).*

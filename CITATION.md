@@ -77,8 +77,8 @@ GitHub's CITATION.cff parser and Zotero.
 
 A dated result is produced jointly by PhyloDater and the engine that estimated it.
 Cite both: the calibration semantics each engine supports (and loses) are documented
-method by method in [docs/TESTING.md](docs/TESTING.md) §8 and measured in
-[docs/TEST_RESULTS.md](docs/TEST_RESULTS.md).
+method by method in [docs/TESTING.md](docs/TESTING.md) §8, with the engine
+versions and provenance recorded in [docs/EXTERNAL_TOOLS.md](docs/EXTERNAL_TOOLS.md).
 
 ## Licence
 

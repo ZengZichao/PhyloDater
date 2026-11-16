@@ -41,7 +41,7 @@ Two properties matter for a first run and are guaranteed by the generator:
 ## Verified
 
 All seven methods complete successfully on these inputs in the reference
-environment (see [docs/TEST_RESULTS.md](../docs/TEST_RESULTS.md) §1.1 for the
+environment (see [docs/EXTERNAL_TOOLS.md](../docs/EXTERNAL_TOOLS.md) for the
 engines and their provenance):
 
 ```bash

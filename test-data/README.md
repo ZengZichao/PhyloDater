@@ -2,9 +2,8 @@
 
 # test-data
 
-Test data shipped **with** the package, so that the validation recorded in
-[docs/TEST_RESULTS.md](../docs/TEST_RESULTS.md) can be re-run (or re-checked)
-without reconstructing anything.
+Test data shipped **with** the package, so that the validation can be re-run
+(or re-checked) without reconstructing anything.
 
 Two kinds of data live here, and they serve different purposes:
 

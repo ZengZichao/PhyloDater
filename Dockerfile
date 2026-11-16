@@ -112,9 +112,9 @@ LABEL description="PhyloDater Complete: Including all external bioinformatics to
 #
 #   CONSEQUENCE: `--method treepl|r8s|wlogdate|mdcat` inside this image fails at
 #   validate_environment() with a missing-executable error, and `phylodater check`
-#   reports those engines as unavailable.  A seven-method run such as the one in
-#   docs/TEST_RESULTS.md §1.1 was NOT executed in this image, so "complete" must
-#   not be quoted as "all seven engines".
+#   reports those engines as unavailable.  A full seven-method run was NOT
+#   executed in this image, so "complete" must not be quoted as "all seven
+#   engines".
 #
 #   No new engine builds are added here on purpose: each of the four missing
 #   routes needs its own source build and provenance record before it can be
