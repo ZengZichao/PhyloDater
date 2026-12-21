@@ -1232,8 +1232,11 @@ class SkewTConstraint(AgeConstraint):
             E[X] = \\xi + \\omega\\,\\delta \\sqrt{\\nu/\\pi}\\,
                    \\Gamma((\\nu-1)/2)/\\Gamma(\\nu/2)
 
-            Var[X] = \\omega^2 \\left[ \\frac{\\nu}{\\nu-2}(1+\\delta^2)
+            Var[X] = \\omega^2 \\left[ \\frac{\\nu}{\\nu-2}
                      - \\mu_{shift}^2 \\right], \\qquad \\nu > 2
+
+        其中 :math:`\\mu_{shift}` 为无量纲标准化均值偏移
+        :math:`\\delta\\sqrt{\\nu/\\pi}\\,\\Gamma((\\nu-1)/2)/\\Gamma(\\nu/2)`。
 
         说明（C-3）：本方法**不**尝试提供精确分位数。scipy 从未提供 skew-t 分布
         （``scipy.stats.skewt`` 不存在；``skewnorm``/``gamma``/``t``/``nct`` 存在），
@@ -1252,7 +1255,7 @@ class SkewTConstraint(AgeConstraint):
             gamma_ratio = 1.0
         mean_shift = delta * (self.df / math.pi) ** 0.5 * gamma_ratio
         mean = self.location + self.scale * mean_shift
-        var = self.scale**2 * (self.df / (self.df - 2) * (1 + delta**2) - mean_shift**2)
+        var = self.scale**2 * (self.df / (self.df - 2) - mean_shift**2)
         if not math.isfinite(var) or var < 0:
             raise ValueError(
                 f"SkewTConstraint(location={self.location}, scale={self.scale}, "

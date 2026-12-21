@@ -11,7 +11,7 @@
 [![CI](https://github.com/ZengZichao/PhyloDater/actions/workflows/ci.yml/badge.svg)](https://github.com/ZengZichao/PhyloDater/actions/workflows/ci.yml)
 [![ORCID](https://img.shields.io/badge/ORCID-0000--0001--6553--970X-a6ce39?logo=orcid&logoColor=white)](https://orcid.org/0000-0001-6553-970X)
 
-> **Version**: 0.1.0 | **License**: MIT License
+> **Version**: 0.1.1 | **License**: MIT License
 
 [中文文档](README_CN.md)
 
@@ -111,7 +111,7 @@ pip install phylodater
 ### From Source
 
 ```bash
-git clone https://github.com/ZengZichao/phylodater.git
+git clone https://github.com/ZengZichao/PhyloDater.git
 cd phylodater
 pip install -e .
 ```
@@ -676,13 +676,13 @@ Press `Ctrl+C` for graceful termination:
 
 ## Version Management
 
-- Version follows semantic versioning `MAJOR.MINOR.PATCH`; the release version is pinned statically to `0.1.0` (in `pyproject.toml` and `phylodater/_version.py`) — no Git-derived `.dev`/hash iteration strings are baked into the package
+- Version follows semantic versioning `MAJOR.MINOR.PATCH`; the release version is pinned statically to `0.1.1` (in `pyproject.toml` and `phylodater/_version.py`) — no Git-derived `.dev`/hash iteration strings are baked into the package
 - Inside a Git checkout, `--version` additionally reports the current short commit hash for support purposes
 - CI runs `phylodater check` and the automated test suite
 
 `--version` output example:
 ```
-PhyloDater 0.1.0
+PhyloDater 0.1.1
 License: MIT License
 Updated: 2026-09-17
 git: abc1234
@@ -818,8 +818,8 @@ Every document exists in English (canonical, shown first) and Chinese
 
 Contributions are welcome! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for how to contribute.
 
-- **Bug Reports**: [GitHub Issues](https://github.com/ZengZichao/phylodater/issues)
-- **Feature Requests**: [GitHub Discussions](https://github.com/ZengZichao/phylodater/discussions)
+- **Bug Reports**: [GitHub Issues](https://github.com/ZengZichao/PhyloDater/issues)
+- **Feature Requests**: [GitHub Discussions](https://github.com/ZengZichao/PhyloDater/discussions)
 - **Contact**: Zichao Zeng (曾子超) — zengzichao@sjtu.edu.cn · ORCID: [0000-0001-6553-970X](https://orcid.org/0000-0001-6553-970X)
 
 ## License
@@ -830,7 +830,7 @@ This project is licensed under the MIT License - see [LICENSE](LICENSE) file.
 
 If you use PhyloDater in your research, please cite:
 
-> Zeng, Zichao, & Wang, Yinzhao. (2026). PhyloDater: a unified platform integrating multiple methods for phylogenetic molecular dating. GitHub repository. https://github.com/ZengZichao/phylodater (ORCID: 0000-0001-6553-970X; 0000-0001-8715-1386) · DOI: [10.5281/zenodo.23067037](https://doi.org/10.5281/zenodo.23067037)
+> Zeng, Zichao, & Wang, Yinzhao. (2026). PhyloDater: a unified platform integrating multiple methods for phylogenetic molecular dating. GitHub repository. https://github.com/ZengZichao/PhyloDater (ORCID: 0000-0001-6553-970X; 0000-0001-8715-1386) · DOI: [10.5281/zenodo.23067037](https://doi.org/10.5281/zenodo.23067037)
 
 BibTeX format:
 ```bibtex
@@ -838,9 +838,9 @@ BibTeX format:
   author = {Zeng, Zichao and Wang, Yinzhao},
   title = {PhyloDater: a unified platform integrating multiple methods for phylogenetic molecular dating},
   year = {2026},
-  url = {https://github.com/ZengZichao/phylodater},
+  url = {https://github.com/ZengZichao/PhyloDater},
   doi = {10.5281/zenodo.23067037},
-  version = {0.1.0},
+  version = {0.1.1},
   note = {ORCID: 0000-0001-6553-970X (Z. Zeng); 0000-0001-8715-1386 (Y. Wang)}
 }
 ```

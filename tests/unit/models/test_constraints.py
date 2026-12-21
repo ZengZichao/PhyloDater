@@ -507,14 +507,14 @@ class TestSkewTConstraint:
         assert "too narrow on the heavy-tail side" in msg
 
     def test_moment_approximation_matches_documented_formulas(self):
-        """矩公式与 Azzalini skew-t 一致，且方差含 (1+δ²) 因子（C-4：无死分支）"""
+        """矩公式与 Azzalini skew-t 一致，且方差项不再多乘 (1+δ²)（C-4：无死分支）"""
         c = SkewTConstraint(location=100.0, scale=10.0, shape=5.0, df=10.0)
         delta = c.shape / (1 + c.shape**2) ** 0.5
         gamma_ratio = math.gamma((c.df - 1) / 2) / math.gamma(c.df / 2)
         mean_shift = delta * (c.df / math.pi) ** 0.5 * gamma_ratio
         mean, std = c.moment_approximation()
         assert mean == pytest.approx(c.location + c.scale * mean_shift)
-        var = c.scale**2 * (c.df / (c.df - 2) * (1 + delta**2) - mean_shift**2)
+        var = c.scale**2 * (c.df / (c.df - 2) - mean_shift**2)
         assert std == pytest.approx(var**0.5)
         # 方差恒按 df>2 的公式计算（__post_init__ 已排除 df<=2），无 std=scale 回退
         assert std != c.scale

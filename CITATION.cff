@@ -14,15 +14,18 @@ authors:
     name: "Yinzhao Wang"
     email: "wyz@sjtu.edu.cn"
     orcid: "https://orcid.org/0000-0001-8715-1386"
-repository-code: "https://github.com/ZengZichao/phylodater"
+repository-code: "https://github.com/ZengZichao/PhyloDater"
 license: MIT
-doi: 10.5281/zenodo.23067037
+doi: 10.5281/zenodo.23066788
 identifiers:
   - type: doi
+    value: "10.5281/zenodo.23066788"
+    description: Zenodo concept DOI (all PhyloDater versions)
+  - type: doi
     value: "10.5281/zenodo.23067037"
-    description: Zenodo record for PhyloDater v0.1.0
-version: 0.1.0
-date-released: 2026-09-30
+    description: Zenodo version DOI for PhyloDater v0.1.0
+version: 0.1.1
+date-released: 2026-12-21
 keywords:
   - phylogenetics
   - molecular-dating
@@ -34,10 +37,10 @@ keywords:
 related-identifiers:
   - relation: isSupplementTo
     resource-type: software
-    identifier: "https://github.com/ZengZichao/phylodater/releases/tag/v0.1.0"
+    identifier: "https://github.com/ZengZichao/PhyloDater/releases/tag/v0.1.1"
     scheme: url
   - relation: isVersionOf
     resource-type: software
     identifier: "10.5281/zenodo.23066788"
     scheme: doi
-# Version DOI identifies v0.1.0; the concept DOI identifies all versions.
+# The concept DOI identifies all versions; v0.1.0 has version DOI 10.5281/zenodo.23067037.

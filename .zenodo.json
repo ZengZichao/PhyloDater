@@ -1,0 +1,41 @@
+{
+  "title": "PhyloDater: a unified platform integrating multiple methods for phylogenetic molecular dating",
+  "description": "PhyloDater is an open-source Python platform that integrates multiple phylogenetic dating methods behind a unified constraint system and reproducible execution framework. This release (v0.1.1) fixes the skew-t moment-approximation variance formula and aligns documentation, metadata and tests.",
+  "creators": [
+    {
+      "name": "Zeng, Zichao",
+      "affiliation": "School of Oceanography, Shanghai Jiao Tong University",
+      "orcid": "0000-0001-6553-970X"
+    },
+    {
+      "name": "Wang, Yinzhao",
+      "affiliation": "School of Oceanography, Shanghai Jiao Tong University",
+      "orcid": "0000-0001-8715-1386"
+    }
+  ],
+  "license": "MIT",
+  "upload_type": "software",
+  "version": "0.1.1",
+  "publication_date": "2026-12-21",
+  "keywords": [
+    "phylogenetics",
+    "molecular dating",
+    "divergence time",
+    "molecular clock",
+    "bioinformatics",
+    "evolution"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/ZengZichao/PhyloDater/tree/v0.1.1",
+      "relation": "isSupplementTo",
+      "scheme": "url",
+      "resource_type": "software"
+    },
+    {
+      "identifier": "10.5281/zenodo.23066788",
+      "relation": "isVersionOf",
+      "scheme": "doi"
+    }
+  ]
+}

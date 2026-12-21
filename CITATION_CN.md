@@ -7,23 +7,24 @@
 ## 软件引用（纯文本）
 
 > Zeng, Zichao, & Wang, Yinzhao. (2026). PhyloDater: a unified platform integrating
-> multiple methods for phylogenetic molecular dating [Software]. GitHub.
-> https://github.com/ZengZichao/phylodater
-> DOI: 10.5281/zenodo.23067037 (https://doi.org/10.5281/zenodo.23067037)
-> ORCID: 0000-0001-6553-970X (Z. Zeng); 0000-0001-8715-1386 (Y. Wang)
+> multiple methods for phylogenetic molecular dating (Version 0.1.1) [Software].
+> GitHub. https://github.com/ZengZichao/PhyloDater
+> 概念 DOI：10.5281/zenodo.23066788（https://doi.org/10.5281/zenodo.23066788）
+> ORCID：0000-0001-6553-970X（Z. Zeng）；0000-0001-8715-1386（Y. Wang）
 
-## 归档软件引用（Zenodo，版本 DOI）
+## 归档软件引用（Zenodo，概念 DOI）
 
-v0.1.0 发布版已在 Zenodo 归档。需要锁定到具体版本的引用时，请使用这一条：
+下方的 Zenodo 概念 DOI 始终指向 PhyloDater 的最新归档版本；若需锁定到某一具体版本，请使用该版本的版本 DOI。
 
-> Zeng, Zichao. (2026). PhyloDater (Version 0.1.0) [Software]. Zenodo.
-> https://doi.org/10.5281/zenodo.23067037
+> Zeng, Zichao, & Wang, Yinzhao. (2026). PhyloDater: a unified platform integrating
+> multiple methods for phylogenetic molecular dating [Software]. Zenodo.
+> https://doi.org/10.5281/zenodo.23066788
 
 | 标识符 | 值 | 指向 |
 |---|---|---|
+| 概念 DOI（全部版本） | `10.5281/zenodo.23066788` | 最新的 PhyloDater 归档版本 |
 | 版本 DOI（v0.1.0） | `10.5281/zenodo.23067037` | 已归档的 v0.1.0 |
-| 概念 DOI（全部版本） | `10.5281/zenodo.23066788` | PhyloDater 的全部版本 |
-| 源码标签 | https://github.com/ZengZichao/phylodater/releases/tag/v0.1.0 | GitHub Release |
+| 源码标签 | https://github.com/ZengZichao/PhyloDater/releases/tag/v0.1.1 | GitHub v0.1.1 Release |
 
 ## 软件引用（BibTeX 格式）
 
@@ -32,9 +33,9 @@ v0.1.0 发布版已在 Zenodo 归档。需要锁定到具体版本的引用时�
   author = {Zeng, Zichao and Wang, Yinzhao},
   title = {PhyloDater: a unified platform integrating multiple methods for phylogenetic molecular dating},
   year = {2026},
-  url = {https://github.com/ZengZichao/phylodater},
-  doi = {10.5281/zenodo.23067037},
-  version = {0.1.0},
+  url = {https://github.com/ZengZichao/PhyloDater},
+  doi = {10.5281/zenodo.23066788},
+  version = {0.1.1},
   note = {ORCID: 0000-0001-6553-970X (Z. Zeng); 0000-0001-8715-1386 (Y. Wang)}
 }
 ```

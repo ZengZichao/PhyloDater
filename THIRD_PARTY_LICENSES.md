@@ -73,7 +73,7 @@ package's distribution metadata; licenses for the external engines are summarize
 above and linked in [docs/EXTERNAL_TOOLS.md](docs/EXTERNAL_TOOLS.md).
 
 If you identify a licensing concern or incompatibility, please open an issue at
-https://github.com/ZengZichao/phylodater/issues
+https://github.com/ZengZichao/PhyloDater/issues
 
 ## PhyloDater core license note
 

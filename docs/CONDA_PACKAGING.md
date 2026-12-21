@@ -13,7 +13,7 @@ Create `recipes/phylodater/meta.yaml`:
 ```yaml
 package:
   name: phylodater
-  version: "0.1.0"
+  version: "0.1.1"
 
 source:
   path: ..
@@ -44,7 +44,7 @@ test:
     - pytest
 
 about:
-  home: https://github.com/ZengZichao/phylodater
+  home: https://github.com/ZengZichao/PhyloDater
   license: MIT
   license_family: MIT
   summary: Multi-software parallel platform for phylogenetic molecular dating

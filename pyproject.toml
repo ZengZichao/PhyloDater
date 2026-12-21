@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "phylodater"
-version = "0.1.0"
+version = "0.1.1"
 description = "PhyloDater: A multi-software parallel platform for phylogenetic molecular dating"
 readme = "README.md"
 license = "MIT"
@@ -113,10 +113,10 @@ docs = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/ZengZichao/phylodater"
-Documentation = "https://github.com/ZengZichao/phylodater/tree/main/docs"
-Repository = "https://github.com/ZengZichao/phylodater.git"
-"Bug Tracker" = "https://github.com/ZengZichao/phylodater/issues"
+Homepage = "https://github.com/ZengZichao/PhyloDater"
+Documentation = "https://github.com/ZengZichao/PhyloDater/tree/main/docs"
+Repository = "https://github.com/ZengZichao/PhyloDater.git"
+"Bug Tracker" = "https://github.com/ZengZichao/PhyloDater/issues"
 
 [project.scripts]
 phylodater = "phylodater.cli.main:main"

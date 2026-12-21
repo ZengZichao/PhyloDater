@@ -37,7 +37,7 @@ If you find a bug or have a new feature request, please:
 ### 1. Clone Repository
 
 ```bash
-git clone https://github.com/ZengZichao/phylodater.git
+git clone https://github.com/ZengZichao/PhyloDater.git
 cd phylodater
 ```
 

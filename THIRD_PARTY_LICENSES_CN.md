@@ -67,7 +67,7 @@ PhyloDater 集成下列外部引擎。它们**不**随 PhyloDater 分发，必�
 见上文及 [docs/EXTERNAL_TOOLS_CN.md](docs/EXTERNAL_TOOLS_CN.md)。
 
 如果您发现任何许可方面的问题或不兼容，请在
-https://github.com/ZengZichao/phylodater/issues 提交 issue。
+https://github.com/ZengZichao/PhyloDater/issues 提交 issue。
 
 ## PhyloDater 核心许可说明
 

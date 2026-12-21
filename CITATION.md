@@ -8,24 +8,25 @@ metadata below.
 ## Software citation (plain text)
 
 > Zeng, Zichao, & Wang, Yinzhao. (2026). PhyloDater: a unified platform integrating
-> multiple methods for phylogenetic molecular dating [Software]. GitHub.
-> https://github.com/ZengZichao/phylodater
-> DOI: 10.5281/zenodo.23067037 (https://doi.org/10.5281/zenodo.23067037)
+> multiple methods for phylogenetic molecular dating (Version 0.1.1) [Software].
+> GitHub. https://github.com/ZengZichao/PhyloDater
+> Concept DOI: 10.5281/zenodo.23066788 (https://doi.org/10.5281/zenodo.23066788)
 > ORCID: 0000-0001-6553-970X (Z. Zeng); 0000-0001-8715-1386 (Y. Wang)
 
-## Archived software citation (Zenodo, version DOI)
+## Archived software citation (Zenodo, concept DOI)
 
-The v0.1.0 release is archived on Zenodo. Cite this record when you need a
-version-pinned reference:
+The Zenodo concept DOI below always resolves to the latest archived PhyloDater
+version. For a version-pinned reference, use the version DOI of that release.
 
-> Zeng, Zichao. (2026). PhyloDater (Version 0.1.0) [Software]. Zenodo.
-> https://doi.org/10.5281/zenodo.23067037
+> Zeng, Zichao, & Wang, Yinzhao. (2026). PhyloDater: a unified platform integrating
+> multiple methods for phylogenetic molecular dating [Software]. Zenodo.
+> https://doi.org/10.5281/zenodo.23066788
 
 | Identifier | Value | Points at |
 |---|---|---|
+| Concept DOI (all versions) | `10.5281/zenodo.23066788` | latest archived PhyloDater version |
 | Version DOI (v0.1.0) | `10.5281/zenodo.23067037` | v0.1.0 as archived |
-| Concept DOI (all versions) | `10.5281/zenodo.23066788` | all versions of PhyloDater |
-| Source tag | https://github.com/ZengZichao/phylodater/releases/tag/v0.1.0 | the GitHub release |
+| Source tag | https://github.com/ZengZichao/PhyloDater/releases/tag/v0.1.1 | the v0.1.1 GitHub release |
 
 ## Software citation (BibTeX)
 
@@ -34,9 +35,9 @@ version-pinned reference:
   author = {Zeng, Zichao and Wang, Yinzhao},
   title = {PhyloDater: a unified platform integrating multiple methods for phylogenetic molecular dating},
   year = {2026},
-  url = {https://github.com/ZengZichao/phylodater},
-  doi = {10.5281/zenodo.23067037},
-  version = {0.1.0},
+  url = {https://github.com/ZengZichao/PhyloDater},
+  doi = {10.5281/zenodo.23066788},
+  version = {0.1.1},
   note = {ORCID: 0000-0001-6553-970X (Z. Zeng); 0000-0001-8715-1386 (Y. Wang)}
 }
 ```

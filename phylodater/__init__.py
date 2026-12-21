@@ -30,7 +30,7 @@ if TYPE_CHECKING:  # 只供标注使用；services 在模块尾部才导入，�
 try:
     from ._version import __version__, __version_tuple__
 except ImportError:  # pragma: no cover - 未构建/未随包安装时的兜底
-    __version__ = "0.1.0"
+    __version__ = "0.1.1"
     __version_tuple__ = (0, 1, 0)
 
 __git_hash__ = None

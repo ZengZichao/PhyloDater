@@ -5,7 +5,7 @@
 （mcmctree / r8s / treePL / lsd2 / pathd8 等均未安装，相关集成/功能测试应 skip/xfail）。
 
 覆盖项（与任务清单一一对应）：
-  - constraints.SkewTConstraint 方差公式含 (1+δ²)
+  - constraints.SkewTConstraint 方差公式与 Azzalini skew-t 一致（不含多余的 (1+δ²) 因子）
   - constraints.GammaPriorConstraint.to_mcmctree_calib_string 输出 2 参数 G(...)
     （offset 上游无槽可读，改为警告/describe 披露；审阅项 A-4）
   - constraints.UniformAgeConstraint.to_mcmctree_calib_string 输出 4 参数
@@ -64,15 +64,14 @@ _ALL_CONSTRAINTS = [
 
 
 # --------------------------------------------------------------------------- #
-# 1) SkewTConstraint 方差公式必须含 (1+δ²) 因子
+# 1) SkewTConstraint 方差公式必须与 Azzalini skew-t 一致（不含多余的 (1+δ²) 因子）
 # --------------------------------------------------------------------------- #
 class TestSkewTConstraintVariance:
-    def test_variance_formula_includes_one_plus_delta_squared(self, monkeypatch):
-        """内联方差公式必须含 (1+δ²)，与漏该因子的旧值明显不同。
+    def test_variance_formula_matches_azzalini_without_extra_factor(self, monkeypatch):
+        """方差公式必须为 scale²·[ν/(ν−2) − m²]，不得多乘 (1+δ²)。
 
-        scipy 1.17 的 scipy.stats 不含 skewt，to_software_format 走 fallback 分支
-        并触发内联方差计算；这里强制将 skewt 置为 None 以稳定复现该路径
-        （与 scipy 版本无关）。
+        scipy 未提供 skewt 分布，to_software_format 走 fallback 分支并触发内联
+        矩公式；这里显式模拟该路径，断言输出区间与闭式方差一致。
         """
         import scipy.stats as sp_stats
 
@@ -85,39 +84,41 @@ class TestSkewTConstraintVariance:
         mean_shift = delta * (c.df / math.pi) ** 0.5 * gamma_ratio
         mean = c.location + c.scale * mean_shift
 
-        # 修复后的方差公式：scale²·[ν/(ν-2)·(1+δ²) − mean_shift²]
-        var_fixed = c.scale**2 * (c.df / (c.df - 2) * (1 + delta**2) - mean_shift**2)
-        # 旧（有 bug）公式：漏掉 (1+δ²)
-        var_buggy = c.scale**2 * (c.df / (c.df - 2) - mean_shift**2)
-
-        std_fixed = var_fixed**0.5
-        std_buggy = var_buggy**0.5
-
-        ci_lo_fixed = max(0.0, mean - 1.96 * std_fixed)
-        ci_hi_fixed = mean + 1.96 * std_fixed
-        ci_lo_buggy = max(0.0, mean - 1.96 * std_buggy)
-        ci_hi_buggy = mean + 1.96 * std_buggy
-
-        _expected_fixed = (
-            f"constrain taxon={{label}} min_age={ci_lo_fixed:.1f};\n"
-            f"constrain taxon={{label}} max_age={ci_hi_fixed:.1f}"
-        )
-        expected_buggy = (
-            f"constrain taxon={{label}} min_age={ci_lo_buggy:.1f};\n"
-            f"constrain taxon={{label}} max_age={ci_hi_buggy:.1f}"
+        # Azzalini skew-t 的正确方差
+        var_correct = c.scale**2 * (c.df / (c.df - 2) - mean_shift**2)
+        # 旧错误公式：多乘 (1+δ²)
+        var_overestimated = c.scale**2 * (
+            c.df / (c.df - 2) * (1 + delta**2) - mean_shift**2
         )
 
-        actual = c.to_software_format("r8s")
+        std_correct = var_correct**0.5
+        std_overestimated = var_overestimated**0.5
 
-        # 1) 解析实际输出中的 ci 边界，断言其数值等于「修复后」公式推导结果
+        ci_lo_correct = max(0.0, mean - 1.96 * std_correct)
+        ci_hi_correct = mean + 1.96 * std_correct
+        ci_lo_overestimated = max(0.0, mean - 1.96 * std_overestimated)
+        ci_hi_overestimated = mean + 1.96 * std_overestimated
+
+        expected_correct = (
+            f"constrain taxon=T min_age={ci_lo_correct:.1f};\n"
+            f"constrain taxon=T max_age={ci_hi_correct:.1f};"
+        )
+        expected_overestimated = (
+            f"constrain taxon=T min_age={ci_lo_overestimated:.1f};\n"
+            f"constrain taxon=T max_age={ci_hi_overestimated:.1f};"
+        )
+
+        actual = c.to_software_format("r8s", label="T")
+
+        # 1) 解析实际输出中的区间边界，断言其数值等于正确闭式公式
         lo = float(re.search(r"min_age=([0-9.]+)", actual).group(1))
         hi = float(re.search(r"max_age=([0-9.]+)", actual).group(1))
-        assert lo == pytest.approx(ci_lo_fixed, abs=0.05)
-        assert hi == pytest.approx(ci_hi_fixed, abs=0.05)
-        # 2) 与漏 (1+δ²) 的旧结果不同 → 证明修复生效
-        assert actual != expected_buggy
-        # 3) 数值上方差必须显著包含 (1+δ²) 因子（df=10, shape=5 时约为 3×）
-        assert var_fixed > 1.5 * var_buggy
+        assert lo == pytest.approx(ci_lo_correct, abs=0.05)
+        assert hi == pytest.approx(ci_hi_correct, abs=0.05)
+        assert actual == expected_correct
+        # 2) 与旧错误结果不同，且正确方差显著小于旧公式
+        assert actual != expected_overestimated
+        assert var_correct < 0.5 * var_overestimated
 
 
 # --------------------------------------------------------------------------- #
