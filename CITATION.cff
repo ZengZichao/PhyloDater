@@ -16,8 +16,11 @@ authors:
     orcid: "https://orcid.org/0000-0001-8715-1386"
 repository-code: "https://github.com/ZengZichao/PhyloDater"
 license: MIT
-doi: 10.5281/zenodo.23066788
+doi: 10.5281/zenodo.25475128
 identifiers:
+  - type: doi
+    value: "10.5281/zenodo.25475128"
+    description: Zenodo version DOI for PhyloDater v0.1.1
   - type: doi
     value: "10.5281/zenodo.23066788"
     description: Zenodo concept DOI (all PhyloDater versions)
@@ -43,4 +46,4 @@ related-identifiers:
     resource-type: software
     identifier: "10.5281/zenodo.23066788"
     scheme: doi
-# The concept DOI identifies all versions; v0.1.0 has version DOI 10.5281/zenodo.23067037.
+# v0.1.1: 10.5281/zenodo.25475128; v0.1.0: 10.5281/zenodo.23067037; concept DOI: 10.5281/zenodo.23066788.

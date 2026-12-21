@@ -9,6 +9,7 @@
 > Zeng, Zichao, & Wang, Yinzhao. (2026). PhyloDater: a unified platform integrating
 > multiple methods for phylogenetic molecular dating (Version 0.1.1) [Software].
 > GitHub. https://github.com/ZengZichao/PhyloDater
+> 版本 DOI（v0.1.1）：10.5281/zenodo.25475128（https://doi.org/10.5281/zenodo.25475128）
 > 概念 DOI：10.5281/zenodo.23066788（https://doi.org/10.5281/zenodo.23066788）
 > ORCID：0000-0001-6553-970X（Z. Zeng）；0000-0001-8715-1386（Y. Wang）
 
@@ -17,11 +18,12 @@
 下方的 Zenodo 概念 DOI 始终指向 PhyloDater 的最新归档版本；若需锁定到某一具体版本，请使用该版本的版本 DOI。
 
 > Zeng, Zichao, & Wang, Yinzhao. (2026). PhyloDater: a unified platform integrating
-> multiple methods for phylogenetic molecular dating [Software]. Zenodo.
-> https://doi.org/10.5281/zenodo.23066788
+> multiple methods for phylogenetic molecular dating (Version 0.1.1) [Software]. Zenodo.
+> https://doi.org/10.5281/zenodo.25475128
 
 | 标识符 | 值 | 指向 |
 |---|---|---|
+| 版本 DOI（v0.1.1） | `10.5281/zenodo.25475128` | 已归档的 v0.1.1 |
 | 概念 DOI（全部版本） | `10.5281/zenodo.23066788` | 最新的 PhyloDater 归档版本 |
 | 版本 DOI（v0.1.0） | `10.5281/zenodo.23067037` | 已归档的 v0.1.0 |
 | 源码标签 | https://github.com/ZengZichao/PhyloDater/releases/tag/v0.1.1 | GitHub v0.1.1 Release |
@@ -34,7 +36,7 @@
   title = {PhyloDater: a unified platform integrating multiple methods for phylogenetic molecular dating},
   year = {2026},
   url = {https://github.com/ZengZichao/PhyloDater},
-  doi = {10.5281/zenodo.23066788},
+  doi = {10.5281/zenodo.25475128},
   version = {0.1.1},
   note = {ORCID: 0000-0001-6553-970X (Z. Zeng); 0000-0001-8715-1386 (Y. Wang)}
 }
