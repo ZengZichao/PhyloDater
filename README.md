@@ -23,8 +23,8 @@ PhyloDater is a unified platform for phylogenetic molecular dating that integrat
 
 ### Standards and Formats
 
-- **Tree formats**: [Newick](https://en.wikipedia.org/wiki/Newick_format) (`.nwk`), [Nexus](https://en.wikipedia.org/wiki/Nexus_file) (`.nex`)
-- **Sequence formats**: [FASTA](https://en.wikipedia.org/wiki/FASTA_format), [FASTQ](https://en.wikipedia.org/wiki/FASTQ_format)
+- **Tree formats**: Newick (`.nwk`), Nexus (`.nex`)
+- **Sequence formats**: FASTA (`.fasta`, `.fa`, `.fna`, `.faa`), FASTQ (`.fastq`, `.fq`)
 - **Configuration**: YAML 1.2
 
 ### Key Features
@@ -119,9 +119,9 @@ pip install -e .
 ### Prerequisites
 
 Every dating method delegates to an external engine, which must be installed
-separately (it is not a pip dependency). The table below was verified against the
-live conda/PyPI indexes on 2026-09-29; where no package exists, the source route is
-listed instead of a command that would fail.
+separately (it is not a pip dependency). The table below lists the supported
+installation routes; where no conda or PyPI package is available, a source build
+is required.
 
 | Software | Method | Where to get it | Installable via |
 |----------|--------|-----------------|-----------------|
@@ -134,15 +134,14 @@ listed instead of a command that would fail.
 | PATHd8 | PATHd8 | https://www2.math.su.se/PATHd8/ | **source build** (`cc PATHd8.c -lm -O3`) — no longer published on conda/PyPI |
 | MD-Cat | MD-Cat | https://github.com/uym2/MD-Cat | source (`pip install git+…`) — not on PyPI/conda |
 
-Per-engine versions measured in the release tests, checksums and exact build
-commands: [docs/EXTERNAL_TOOLS.md](docs/EXTERNAL_TOOLS.md).
+Per-engine versions, checksums, and exact build commands:
+[docs/EXTERNAL_TOOLS.md](docs/EXTERNAL_TOOLS.md).
 
 > **Note on r8s vs pyr8s**: if the Python package `pyr8s` is importable, PhyloDater
-> uses it through its native API — which implements **NPRS only**, so a configured
+> uses its native API. `pyr8s` implements **NPRS only**, so a configured
 > `method: PL` is ignored with a warning, and `CONSTRAIN`-style ranges are advisory
-> rather than enforced (measured on the release validation host).
-> Without `pyr8s`, PhyloDater falls back to the command-line `r8s` binary given by
-> `r8s_bin`.
+> rather than enforced. Without `pyr8s`, PhyloDater falls back to the command-line
+> `r8s` binary given by `r8s_bin`.
 
 ### Using Conda
 
@@ -151,7 +150,7 @@ conda create -n phylodater-env python=3.12
 conda activate phylodater-env
 conda install -c bioconda -c conda-forge paml iqtree   # MCMCTree + LSD2
 pip install phylodater
-# remaining engines (verified routes, see docs/EXTERNAL_TOOLS.md):
+# remaining engines (see docs/EXTERNAL_TOOLS.md):
 pip install wlogdate
 pip install git+https://github.com/iTaxoTools/pyr8s.git
 pip install git+https://github.com/uym2/MD-Cat.git
@@ -173,20 +172,13 @@ docker run -v $(pwd):/data phylodater dating \
     --method mcmctree
 ```
 
-> **What the image actually contains.** The image builds **3 of the 7** engines —
-> MCMCTree (PAML), LSD2 (IQ-TREE 2) and PATHd8 — and must not be described as a
-> full seven-engine platform. See
+> **Docker image contents.** The image includes **3 of the 7** engines: MCMCTree
+> (PAML), LSD2 (IQ-TREE 2), and PATHd8. See
 > [docs/EXTERNAL_TOOLS.md](docs/EXTERNAL_TOOLS.md) §7 for the per-engine table.
-> Asking for a method whose engine is absent does **not** fail silently and does
-> **not** fabricate a result: the run logs `<engine> not found` with installation
-> hints, then `... environment not available, skipping`, then
-> `N methods failed: <method> (Environment not available)` and
-> `No results to report`. (Verified 2026-09-30 by running the CLI from a clean
-> sdist install with no engines on `PATH`; the same behaviour is what the
-> `phylodater check` optional-dependency rows report.) `docker build` itself was
-> **not** executed in this round's validation — no Docker/Podman runtime was
-> available on the validation host — so treat the image as unverified here rather
-> than as tested.
+> If a requested engine is not installed, the run logs `<engine> not found` with
+> installation hints and reports the method as `Environment not available` rather
+> than producing a result. To use the other methods in a container, add them as
+> described in [docs/EXTERNAL_TOOLS.md](docs/EXTERNAL_TOOLS.md).
 
 ## Quick Start
 
@@ -196,8 +188,7 @@ docker run -v $(pwd):/data phylodater dating \
 phylodater check
 ```
 
-Example output — the table is emitted by the tool in Chinese and is shown verbatim
-(measured on the release environment, 2026-09-30):
+Example output — the table is emitted by the tool in Chinese and shown verbatim:
 ```
 检查项                                      状态       信息
 ----------------------------------------------------------------------
@@ -368,7 +359,7 @@ Subcommands:
 | | `--outgroup` | Outgroup name | None |
 | | `--multi-tree-mode` | Multi-tree mode (`split`/`first`/`last`/`random`/`ask`/`error`) | `error` |
 | Calibration | `--auto-calibrate` | Auto-add calibration points | None |
-| Execution | `-j/--threads` | Parallel worker threads; only wins when given explicitly, otherwise `PHYLODATER_THREADS` > `software.common.nthreads` > `4` (review item E-6) | None (falls through the chain) |
+| Execution | `-j/--threads` | Parallel worker threads; used when given explicitly, otherwise `PHYLODATER_THREADS` > `software.common.nthreads` > `4` | None (uses the resolution chain) |
 | | `--seed` | Global random seed | Auto-generated |
 | | `--dry-run` | Dry-run mode (validation only) | No |
 | | `--mol-type` | Sequence molecule type (`DNA`/`RNA`/`protein`) | Auto-detect |
@@ -643,7 +634,7 @@ software:
     initial_smooth: 100
 
   lsd2:
-    model: LG+G
+    model: GTR+G   # nucleotide model; use LG+G for protein alignments
 ```
 
 Configuration priority: defaults < YAML file < command-line arguments. Values are type-checked and validated against each method's schema.
@@ -687,30 +678,26 @@ Press `Ctrl+C` for graceful termination:
 
 - Version follows semantic versioning `MAJOR.MINOR.PATCH`; the release version is pinned statically to `0.1.0` (in `pyproject.toml` and `phylodater/_version.py`) — no Git-derived `.dev`/hash iteration strings are baked into the package
 - Inside a Git checkout, `--version` additionally reports the current short commit hash for support purposes
-- CI automatically runs `phylodater check` to verify all test cases
+- CI runs `phylodater check` and the automated test suite
 
 `--version` output example:
 ```
 PhyloDater 0.1.0
 License: MIT License
-Updated: 2026-07-12
+Updated: 2026-09-17
 git: abc1234
 deps: BioPython=1.87, ETE3=3.1.3, DendroPy=5.0.8, NumPy=2.4.6
 ```
 
 ### Tested Environments
 
-The release validation ran on Python 3.12.14 in a conda environment holding all
-seven engines; see [docs/EXTERNAL_TOOLS.md](docs/EXTERNAL_TOOLS.md) for the full
-inventory (OS, library versions, engine versions and their provenance). The suite
-is portable: `python -m pytest tests` passes with fewer engines installed, because
-each engine-dependent test skips with an explicit reason instead of failing.
+PhyloDater supports Python 3.9–3.14. The test suite is portable: engine-dependent
+tests run when the corresponding engine is available and skip with an explicit
+reason otherwise. See [docs/EXTERNAL_TOOLS.md](docs/EXTERNAL_TOOLS.md) for engine
+installation details and [docs/TESTING.md](docs/TESTING.md) for the test methodology.
 
-> **Coverage note**: `pytest tests --cov=phylodater` measures **67.87%** on the
-> validated environment (and 67.89% with `-m "not slow"`, so the figure does not
-> depend on the engines being installed). The CI gate in `pyproject.toml` is
-> `fail_under = 60` — that margin over the measured value absorbs platform
-> differences in CI; it is a floor, not a target.
+> **Coverage gate**: CI enforces a minimum line-coverage threshold of 60%
+> (`fail_under` in `pyproject.toml`). The threshold is a floor, not a target.
 
 ## Example Data
 
@@ -718,9 +705,13 @@ The `examples/` directory contains example files for testing:
 
 ```
 examples/
-├── tree.nwk            # Example tree file (Newick format)
-├── alignment.fasta     # Example alignment file (FASTA format)
-└── calibrations.yaml   # Example calibration config file
+├── tree.nwk            # Example tree (Newick)
+├── alignment.fasta     # Example alignment (FASTA)
+├── calibrations.yaml   # Example calibrations (YAML)
+├── taxonomy.tsv        # Example taxonomy table
+├── truth.yaml          # Simulated true node ages
+├── checksums.sha256    # SHA-256 checksums
+└── benchmark/          # Inputs for the manual-comparison and degradation experiments
 ```
 
 > **Data source**: Example data is simulated data for functional testing only, not involving any real biological samples or private data.
@@ -749,8 +740,8 @@ phylodater/
 │   ├── models/              # Data models (tree, constraints, calibration, results)
 │   ├── services/            # Taxonomy parsing, calibration loading/resolution,
 │   │                        #   validation, rooting, name mapping
-│   ├── viz/                 # Visualization (dating figures, tree/geo plots, backends)
-│   └── data -> viz/data/    # bundled geological timescale table (CSV package data)
+│   └── viz/                 # Visualization (dating figures, tree/geo plots, backends)
+│       └── data/            # Bundled geological timescale table (CSV package data)
 ├── examples/                # Mini example dataset (+ truth.yaml, checksums)
 ├── test-data/
 │   └── benchmark/           # Ground-truth reference dataset + generator
@@ -758,7 +749,7 @@ phylodater/
 │       ├── truth.yaml / calibrations.yaml / checksums.sha256
 │       └── results/         # archived scorecard.tsv, node_ages.tsv,
 │                            #   benchmark_results.json (+ ml_tree/ variant),
-│                            #   PYTHON_SUPPORT_MATRIX.txt
+│                            #   PYTHON_SUPPORT_MATRIX.txt, validation_log.txt
 ├── tests/
 │   ├── unit/                # Fast, mocked
 │   ├── functional/          # CLI / pipeline behaviour
@@ -789,8 +780,8 @@ phylodater/
 | Release-validation suite (real engines, end to end) | [`tests/validation/`](tests/validation/) |
 
 ```bash
-phylodater check                     # 26-item self test, no external engine needed
-python -m pytest tests -q            # full automated suite (1489 tests)
+phylodater check                     # environment self-test, no external engine needed
+python -m pytest tests -q            # full automated suite
 python scripts/run_reference_benchmark.py   # seven engines vs ground truth
 ```
 
@@ -814,11 +805,11 @@ python scripts/run_reference_benchmark.py   # seven engines vs ground truth
 
 - [Quick Start Guide](QUICKSTART.md)
 - [Documentation index](docs/README.md)
-- [Testing guide](docs/TESTING.md)
-- [External dating engines](docs/EXTERNAL_TOOLS.md)
-- [API Reference](docs/api/)
-- [Architecture](docs/ARCHITECTURE.md) · [error codes](docs/ERROR_CODES.md)
-- [Contributing Guide](CONTRIBUTING.md)
+- [Architecture](docs/ARCHITECTURE.md) · [Error codes](docs/ERROR_CODES.md)
+- [Testing guide](docs/TESTING.md) · [External dating engines](docs/EXTERNAL_TOOLS.md)
+- [Conda packaging](docs/CONDA_PACKAGING.md) · [API Reference](docs/api/)
+- [Citation guide](CITATION.md) · [Contributing Guide](CONTRIBUTING.md)
+- [Security policy](SECURITY.md) · [Third-party licenses](THIRD_PARTY_LICENSES.md)
 
 Every document exists in English (canonical, shown first) and Chinese
 (`*_CN.md`).
@@ -854,6 +845,5 @@ BibTeX format:
 }
 ```
 
-Full citation guidance (machine-readable CFF, engine citations, the software's
-Zenodo DOI 10.5281/zenodo.23067037, and the fact that no article DOI exists
-yet) lives in [CITATION.md](CITATION.md).
+Full citation guidance, including the machine-readable CFF and engine citations,
+is in [CITATION.md](CITATION.md).

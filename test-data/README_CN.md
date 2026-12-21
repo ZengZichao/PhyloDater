@@ -24,8 +24,8 @@
 | `truth.yaml` | 生成参数（种子、速率、模型、长度）+ 全部 12 个内部节点的真实年龄，以 MRCA 叶对为键 |
 | `generate_benchmark_dataset.py` | 确定性生成脚本；`--include-ml-tree` 会用 IQ-TREE 2 重新生成 `tree_ml.nwk` |
 | `results/` | 发布运行的归档结果：`scorecard.tsv`、`node_ages.tsv`、`benchmark_results.json`，以及 ML 变体的 `ml_tree/` |
-| `results/PYTHON_SUPPORT_MATRIX.txt` | 已声明 Python 支持矩阵背后的证据：逐版本的依赖解析结果，以及在 3.8–3.14 上实跑的 `tests/unit` 结论 |
-| `results/validation_log.txt` | 最终验证命令集的原样终端输出（pytest、`phylodater check`、格式化器、`check_docs.py`、mypy、两个基准变体） |
+| `results/PYTHON_SUPPORT_MATRIX.txt` | Python 支持矩阵：各测试 Python 版本的依赖解析与 `tests/unit` 结果 |
+| `results/validation_log.txt` | [docs/TESTING_CN.md](../docs/TESTING_CN.md) §5 验证命令的归档输出（pytest、`phylodater check`、格式化器、`check_docs.py`、mypy、两个基准变体） |
 | `checksums.sha256` | 上述所有文件的 SHA-256（`results/runs/` 下的单次运行产物除外） |
 
 为什么用仿真数据：真实化石校准不能充当真值，因为那样等于用方法被告知的数字去给方法
@@ -43,13 +43,13 @@ python scripts/run_reference_benchmark.py --tree-file tree_ml.nwk \
     --output test-data/benchmark/results/ml_tree
 ```
 
-`results/runs/`（各方法的定年树、比较表、日志）按需重新生成并被 git 忽略；随包发布的是
-汇总文件与上述两份证据文件。
+`results/runs/`（各方法的定年树、比较表、日志）按需重新生成并被 git 忽略；汇总文件与
+上述归档日志会被跟踪。
 
-`results/validation_log.txt` 不是基准工装产出的，而是 [docs/TESTING_CN.md](../docs/TESTING_CN.md)
-§5 列出的发布门禁命令在验证机上一次性捕获的终端输出，原文不改动地提交（文件头记录了
-它所验证的 `git HEAD`；日志文件本身及其校验和条目必然由紧随其后的提交加入）。每次发布
-前都按同样方式重新捕获。
+`results/validation_log.txt` 是与基准工装分开归档的终端输出，记录
+[docs/TESTING_CN.md](../docs/TESTING_CN.md) §5 的验证命令及其运行时的 `git HEAD`。
+每次发布前请重新生成；只要 `benchmark/` 下被跟踪的内容发生变化，就需同步更新
+`checksums.sha256`。
 
 ## `input/` —— 场景输入
 

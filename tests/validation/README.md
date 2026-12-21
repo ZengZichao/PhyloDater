@@ -2,9 +2,8 @@
 
 # Release-Validation Test Suite
 
-This package validates PhyloDater the way a reviewer would: by running the real
-dating engines end to end and checking the numbers they return, not only the
-Python plumbing around them.
+This package validates PhyloDater end to end: it runs the real dating engines
+and checks the numbers they return, not only the Python plumbing around them.
 
 Everything here is confined to this directory: tests never modify files outside
 `tests/validation/` (scratch output goes to `tests/validation/_tmp/`, which is
@@ -37,9 +36,8 @@ tests/validation/
 | `tests/validation` | release validation: real engines, end-to-end | required; tests skip with a reason when absent |
 | `test-data/benchmark` + `scripts/run_reference_benchmark.py` | **accuracy** against simulated ground truth | required |
 
-The measured outcome of this suite was recorded during the release validation
-campaign — there is deliberately no second, easily-stale results file inside
-this directory.
+Results are produced when the suite is run; no separately maintained results
+file is stored in this directory.
 
 ## Running
 

@@ -2,8 +2,6 @@
 
 # Contributing Guide
 
-> **Last Updated**: 2026-04-09
-
 Thank you for considering contributing code to PhyloDater!
 
 ## How to Contribute
@@ -39,7 +37,7 @@ If you find a bug or have a new feature request, please:
 ### 1. Clone Repository
 
 ```bash
-git clone https://github.com/yourusername/phylodater.git
+git clone https://github.com/ZengZichao/phylodater.git
 cd phylodater
 ```
 
@@ -65,7 +63,7 @@ pip install git+https://github.com/uym2/MD-Cat.git        # MD-Cat
 python -m pytest tests -q                 # developer + release-validation suites
 python -m pytest tests -m "not slow" -q   # skip tests that run real engines
 python -m pytest tests/validation -q      # release validation only
-phylodater check                          # 26-item environment self-test
+phylodater check                          # environment self-test
 ```
 
 Engine-dependent tests skip themselves (with a reason) when the binary is absent, so
@@ -87,16 +85,15 @@ mypy   phylodater            # blocking gate; must stay at 0 errors
 
 **CI gate contract** (`.github/workflows/ci.yml`):
 
-| tool | blocking? | state today |
+| tool | blocking? | requirement |
 |------|-----------|-------------|
 | `black --check`, `isort --check` | yes | clean; configuration lives in `pyproject.toml` (`line-length = 88`, isort `profile = "black"`) |
 | `ruff check` | yes | clean for `phylodater`, `tests`, `scripts` and `test-data` |
-| `mypy phylodater` | yes | **0 errors** (54 source files) |
+| `mypy phylodater` | yes | **0 errors** |
 
-The mypy step is a blocking gate again. `disallow_untyped_defs` and
-`warn_return_any` are switched **on** in `pyproject.toml`; the debt they used to
-expose (397 errors, 759 with those two flags) has been paid off. Practical rules
-for keeping it at zero:
+The mypy step is a blocking gate. `disallow_untyped_defs` and
+`warn_return_any` are enabled in `pyproject.toml`. Practical rules for keeping
+mypy at zero errors:
 
 - Annotate, don't suppress. `# type: ignore`, `-> Any` and `cast()` to make an
   error disappear are all off-limits; `cast` is acceptable only for a third-party
@@ -117,52 +114,23 @@ for keeping it at zero:
 Every user-facing document exists in English (canonical, bare file name) and
 Chinese (`_CN` suffix), and its language switch line lists English first — see the
 policy in [docs/README.md](docs/README.md). A change to documented behaviour is not
-complete until both files are updated in the same commit.
+complete until both files are updated in the same commit. Run
+`python scripts/check_docs.py` before committing to verify links, bilingual pairs,
+and language banners.
 
 ## Project Structure
 
 ```
 phylodater/
-├── phylodater/              # Main Package
-│   ├── adapters/            # Dating method adapters
-│   │   ├── lsd2_method.py
-│   │   ├── mcmctree_method.py
-│   │   ├── mdcat_method.py
-│   │   ├── pathd8_method.py
-│   │   ├── r8s_pyr8s_method.py
-│   │   ├── treepl_method.py
-│   │   └── wlogdate_method.py
-│   ├── cli/                 # CLI
-│   │   └── main.py
-│   ├── core/                # Core interfaces and exceptions
-│   │   ├── comparison_reporter.py
-│   │   ├── exceptions.py
-│   │   ├── method_interface.py
-│   │   └── pipeline.py
-│   ├── infrastructure/      # Infrastructure
-│   │   ├── alignment_metadata.py
-│   │   ├── auto_naming.py
-│   │   ├── checkpoint.py
-│   │   ├── configuration.py
-│   │   ├── logging.py
-│   │   └── process_runner.py
-│   ├── models/              # Data models
-│   │   ├── calibration.py
-│   │   ├── constraints.py
-│   │   ├── results.py
-│   │   └── tree.py
-│   └── services/            # Service layer
-│       ├── calibration_loader.py
-│       ├── calibration_resolver.py
-│       ├── name_mapping.py
-│       ├── taxonomy_parser.py
-│       ├── tree_rooting.py
-│       └── tree_validator.py
-├── docs/                   # Documentation
-│   ├── api/                # API documentation
-│   └── dev/                # Development documentation
-├── examples/                # Example data
-└── tests/                   # Test files
+├── phylodater/       # Main package: adapters, cli, core, infrastructure,
+│                     #   models, services, viz
+├── docs/             # Documentation (English canonical + _CN translations)
+│                     #   and API reference in docs/api/
+├── examples/         # Small example inputs for the quick start
+├── test-data/        # Ground-truth benchmark and scenario inputs
+├── tutorials/        # Jupyter quick-start notebooks (EN + CN)
+├── tests/            # unit, functional, integration, validation suites
+└── scripts/          # Benchmark, documentation-check, and experiment utilities
 ```
 
 ## Adding a New Dating Method
@@ -170,7 +138,7 @@ phylodater/
 1. Create a new adapter class in `phylodater/adapters/`
 2. Inherit the `DatingMethod` base class
 3. Implement all abstract methods
-4. Register the class with the decorator `@DatingMethodRegistry.register("method_name")` placed directly above the class definition (review item E-7). The explicit two-argument call `DatingMethodRegistry.register("method_name", YourClass)` is still supported and behaves identically.
+4. Register the class with the decorator `@DatingMethodRegistry.register("method_name")` placed directly above the class definition. The explicit two-argument call `DatingMethodRegistry.register("method_name", YourClass)` is also supported and behaves identically.
 5. Add unit tests
 
 ### Adapter Template
@@ -243,8 +211,8 @@ class YourMethod(DatingMethod[YourMethodConfig]):
         pass
 
 
-# Registration is already done by @DatingMethodRegistry.register("your_method") above
-# the class (E-7); the historical two-argument form still works, and the two are equal:
+# Registration is done by @DatingMethodRegistry.register("your_method") above.
+# The explicit two-argument form is also supported:
 # DatingMethodRegistry.register("your_method", YourMethod)
 ```
 

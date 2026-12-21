@@ -2,36 +2,30 @@
 
 # External Dating Engines
 
-PhyloDater is a orchestration layer: every `dating` method delegates the actual
-estimation to an external engine. This document records **exactly** how each
-engine was obtained and verified for the released validation campaign, because
-a dating result is only as
-reproducible as the binary that produced it.
+PhyloDater is an orchestration layer: every `dating` method delegates the actual
+estimation to an external engine. This document describes how to obtain each
+engine and how PhyloDater records engine versions, because a dating result is only
+as reproducible as the binary that produced it.
 
-All commands below were executed inside the conda environment `phylodater` with
-its own `micromamba` (`micromamba 2.9.0`). Package availability was verified
-against the live channel metadata on 2026-09-29; where an engine is **no longer**
-distributed through conda or PyPI this is stated explicitly rather than
-hidden behind a command that fails.
+Package availability changes over time. Where an engine is not distributed
+through conda or PyPI, this document states that explicitly and gives the source
+build route instead of a command that cannot work.
 
 ## 1. Engine map
 
-| `--method` | Engine actually executed | Distribution status (2026-09-29) | Verified install route |
-|-----------|--------------------------|----------------------------------|------------------------|
-| `mcmctree` | PAML `mcmctree` (+ `baseml` for the rate-estimation stage) | on bioconda | `micromamba install -c bioconda paml` (4.10.10) |
-| `lsd2` | IQ-TREE 2 (`--date`, least-squares dating) | on bioconda | `micromamba install -c bioconda iqtree` (3.1.3) |
-| `wlogdate` | `launch_wLogDate.py` from the `logdate` package | on PyPI **and** bioconda | `pip install wlogdate` (1.0.2) |
-| `r8s` | `pyr8s` Python API (NPRS) or the `r8s` binary | `pyr8s`: GitHub only (not PyPI, not bioconda); `r8s`: SourceForge/GitHub only | `pip install git+https://github.com/iTaxoTools/pyr8s.git` |
-| `mdcat` | `md_cat.py` from MD-Cat | GitHub only (not PyPI, not bioconda) | `pip install git+https://github.com/uym2/MD-Cat.git` |
-| `treepl` | `treePL` binary | **no longer published** on bioconda/conda-forge/PyPI | source build, or materialise the historic build + `patchelf` (see §3) |
-| `pathd8` | `PATHd8` binary | **no longer published** on bioconda/conda-forge/PyPI | source build from the official site (see §4) |
+| `--method` | Engine actually executed | Distribution status | Install route |
+|-----------|--------------------------|---------------------|---------------|
+| `mcmctree` | PAML `mcmctree` (+ `baseml` for the rate-estimation stage) | on bioconda | `micromamba install -c bioconda paml` |
+| `lsd2` | IQ-TREE 2 (`--date`, least-squares dating) | on bioconda | `micromamba install -c bioconda iqtree` |
+| `wlogdate` | `launch_wLogDate.py` from the `logdate` package | on PyPI and bioconda | `pip install wlogdate` |
+| `r8s` | `pyr8s` Python API (NPRS) or the `r8s` binary | `pyr8s`: GitHub only; `r8s`: SourceForge/GitHub only | `pip install git+https://github.com/iTaxoTools/pyr8s.git` |
+| `mdcat` | `md_cat.py` from MD-Cat | GitHub only | `pip install git+https://github.com/uym2/MD-Cat.git` |
+| `treepl` | `treePL` binary | not published on bioconda/conda-forge/PyPI | source build, or reuse a local conda build with `patchelf` (see §3) |
+| `pathd8` | `PATHd8` binary | not published on bioconda/conda-forge/PyPI | source build from the official site (see §4) |
 
-> **Channels.** `treepl`, `pathd8` and `r8s` are not resolvable from
-> `bioconda`/`conda-forge` today (`micromamba search` returns *no entries*, and
-> `https://api.anaconda.org/search?name=<pkg>` has no bioconda hit), so
-> `conda install -c bioconda treepl pathd8 r8s` — which appears in older PhyloDater
-> documentation and in many pipelines — cannot work. Do not treat that command as
-> the supported route.
+> **Channels.** `treepl`, `pathd8`, and `r8s` are not available from
+> `bioconda`/`conda-forge`, so `conda install -c bioconda treepl pathd8 r8s`
+> does not work. Use the package or source-build routes given in this document.
 
 ## 2. Python-level dependencies
 
@@ -48,8 +42,8 @@ NLopt ≥ 2.10 ships `libnlopt.so.1` instead, which does not satisfy that binary
 
 ## 3. treePL
 
-`treePL` is the only engine whose install cannot be expressed as one package
-command today. Two supported options:
+`treePL` is the only engine whose installation requires more than one package
+command. Two options are supported:
 
 **Option A — build from upstream source (recommended):**
 
@@ -61,29 +55,29 @@ cd ../src && ./configure && make && make install
 
 treePL needs NLopt for optimisation; ADOL-C is optional (parallel cross-validation).
 
-**Option B — reuse the last conda build and repair its search path:**
+**Option B — reuse a local conda build and set its library search path:**
 
-The `treepl 2.6.3 (h3fd9d12_0)` package puts the executable at the *prefix root*
-with `RPATH = $ORIGIN/lib64:$ORIGIN/lib`, so simply copying it into `<prefix>/bin`
-breaks the library lookup:
+The `treepl 2.6.3 (h3fd9d12_0)` package places the executable at the prefix root
+with `RPATH = $ORIGIN/lib64:$ORIGIN/lib`; copying it into `<prefix>/bin` without
+adjusting the path breaks the library lookup:
 
 ```
 error while loading shared libraries: libnlopt.so.0
 ```
 
-Fix it by pointing `RPATH` at the environment's `lib` directory:
+Point `RPATH` at the environment's `lib` directory:
 
 ```bash
 patchelf --set-rpath '$ORIGIN/../lib' "$CONDA_PREFIX/bin/treepl"
 ```
 
-Verified in the test environment:
+Reference build properties:
 
 | item | value |
 |------|-------|
 | executable | `$CONDA_PREFIX/bin/treepl` |
 | SHA-256 (before patchelf) | `50d2894a61c3f2be78c7f5bbfa9986f506496d854754d1b14986eafd6eaf5962` |
-| provenance | identical to the `treePL` file recorded in `info/paths.json` of the conda package `treepl-2.6.3-h3fd9d12_0` |
+| provenance | the `treePL` file recorded in `info/paths.json` of the conda package `treepl-2.6.3-h3fd9d12_0` |
 | self-reported banner | `treePL version 1.0` (upstream prints 1.0 even in the 2.6.3 build) |
 | required shared library | `libnlopt.so.0` (nlopt 2.7.1) |
 
@@ -102,9 +96,9 @@ cc PATHd8.c -lm -O3 -o PATHd8
 install -m 0755 PATHd8 "$CONDA_PREFIX/bin/"
 ```
 
-This was verified on gcc 11 (Ubuntu 22.04): the compilation is warning-free and the
-built binary reproduces the reference binary's estimates exactly on the benchmark
-dataset (identical dated tree, see [TESTING.md](TESTING.md) §6).
+On gcc 11 (Ubuntu 22.04) this compiles without warnings and reproduces the
+reference binary's estimates exactly on the benchmark dataset (identical dated
+tree; see [TESTING.md](TESTING.md) §6).
 
 PATHd8 prints no version banner and accepts no `--version`, so PhyloDater records
 the resolved executable path instead; pin the version yourself if you need strict
@@ -113,27 +107,25 @@ provenance.
 ## 5. r8s versus pyr8s
 
 PhyloDater prefers `pyr8s` when the Python package is importable and falls back to
-the `r8s` binary otherwise. Consequences that must be understood before quoting
-results:
+the `r8s` binary otherwise. Note the following behavior when interpreting results:
 
 * `pyr8s` implements **NPRS only**. When it is the active backend, the configured
   `method` (`PL`, `LNL`, …) is ignored and an `EnvironmentWarning` is logged.
 * The original `r8s` (Sanderson 2003) is distributed from
   <https://sourceforge.net/projects/r8s/> and mirrored at
-  <https://github.com/R8S/r8s>. The URL previously printed in this repository
-  (`phymaster.massey.ac.nz`) does not resolve.
+  <https://github.com/R8S/r8s>.
 * `pyr8s` is not published on PyPI or on any conda channel; install it from source.
 
 ## 6. What PhyloDater records automatically
 
-For every run, `runtime_metadata.json` now contains the engine identification that
+For every run, `runtime_metadata.json` contains the engine identification that
 `validate_environment()` discovered:
 
 ```json
 "software_versions": {"mcmctree": "MCMCTREE in paml version 4.10.10, 29 Jan 2026"}
 ```
 
-Examples produced by the shipped benchmark:
+Reference version strings recorded by the benchmark:
 
 | method | recorded version string |
 |--------|-------------------------|
@@ -147,8 +139,8 @@ Examples produced by the shipped benchmark:
 
 ## 7. Docker image coverage
 
-[`Dockerfile`](../Dockerfile) does **not** provide all seven engines. It builds
-from upstream tarballs:
+[`Dockerfile`](../Dockerfile) builds from upstream tarballs and includes three of
+the seven engines:
 
 | engine | in the image? | source used by the Dockerfile |
 |--------|---------------|-------------------------------|
@@ -160,25 +152,13 @@ from upstream tarballs:
 | wLogDate | no | — |
 | MD-Cat | no | — |
 
-The image therefore supports 3 of the 7 methods. To use the others inside a
-container, add the routes from §2 and §5 (`apt` packages `libnlopt0` and
-`libnlopt-dev` are already installed for a future treePL build). Update this
-table whenever the Dockerfile changes.
+To use the other methods inside a container, add the routes from §2–§5 (`apt`
+packages `libnlopt0` and `libnlopt-dev` are already installed for a future treePL
+build). Update this table whenever the Dockerfile changes.
 
-> **The `complete` tag is not a seven-engine environment.** The stage is called
-> `complete`, and its `LABEL description` reads "Including all external
-> bioinformatics tools", but the table above is what the stage actually contains:
-> MCMCTree (PAML 4.10.8), LSD2 (IQ-TREE 2.3.4 `--date`) and PATHd8. Running
-> `--method treepl`, `--method r8s`, `--method wlogdate` or `--method mdcat` in
-> `phylodater/phylodater:complete` fails at `validate_environment()` with a
+> **Docker image contents.** The `complete` stage contains MCMCTree (PAML 4.10.8),
+> LSD2 (IQ-TREE 2.3.4 `--date`), and PATHd8. Requesting `treepl`, `r8s`,
+> `wlogdate`, or `mdcat` in this image fails at `validate_environment()` with a
 > missing-executable error, and `phylodater check` reports those four engines as
-> unavailable. The release benchmark, which does execute all seven engines, was
-> run in the conda environment of §2 —
-> **not** in this image. A prominent comment block at the top of the `complete`
-> stage in [`Dockerfile`](../Dockerfile) records the same facts where a reader
-> building the image will see them.
-
----
-
-*See also: [TESTING.md](TESTING.md) (how the engines are validated),
-[Chinese version](EXTERNAL_TOOLS_CN.md).*
+> unavailable. To run all seven engines, use the conda environment from §2 or
+> extend the image with the routes above.

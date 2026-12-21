@@ -18,3 +18,4 @@
 - [ ] `black --check` / `isort --check` / `ruff check` / `mypy phylodater` pass locally
 - [ ] New or changed logic is covered by tests (`pytest`)
 - [ ] Bilingual docs updated as pairs (`*.md` + `*_CN.md`)
+- [ ] `python scripts/check_docs.py` passes when documentation changes

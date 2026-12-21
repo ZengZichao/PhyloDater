@@ -2,8 +2,6 @@
 
 # PhyloDater Quick Start Guide
 
-> **Last Updated**: 2026-07-12
-
 This guide will help you run your first PhyloDater analysis in 5 minutes.
 
 ## 1. Installation (1 minute)
@@ -28,9 +26,8 @@ pip install git+https://github.com/uym2/MD-Cat.git          # MD-Cat
 # published on bioconda/conda-forge/PyPI. See docs/EXTERNAL_TOOLS.md §3-§4.
 ```
 
-> `conda install -c bioconda r8s treepl pathd8 pyr8s` does **not** work today: none
-> of those four packages exists on the channel any more. Do not copy that line into
-> a pipeline or Dockerfile.
+> `r8s`, `treePL`, `PATHd8`, and `pyr8s` are not currently available from the
+> bioconda channel; use the package or source-build routes shown above.
 
 ### Verify Installation
 
@@ -189,8 +186,11 @@ phylodater dating \
     -c calibrations.yaml \
     -o results/ \
     --method lsd2 \
-    --method-args "model=WAG+G"
+    --method-args "model=GTR+G"
 ```
+
+The example alignment is nucleotide data, so `GTR+G` is used here. For a protein
+alignment, choose a protein model such as `LG+G` or `WAG+G`.
 
 ### Specify Initial Smoothing (treePL)
 

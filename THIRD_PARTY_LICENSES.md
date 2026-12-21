@@ -63,23 +63,19 @@ with PhyloDater and must be installed separately by the user:
 
 The licenses of these external tools govern their own use and distribution. They
 do not affect the license of PhyloDater source code. Where each engine was
-obtained from, and the version actually measured in the release tests, is
+obtained from, and the versions used for the reference benchmark, are
 documented in [docs/EXTERNAL_TOOLS.md](docs/EXTERNAL_TOOLS.md).
 
 ## Full license texts
 
-For the complete license text of each third-party dependency, see the project's
-`LICENSE` file and the deprecation information in `pyproject.toml`.
+For the complete license text of third-party Python dependencies, consult each
+package's distribution metadata; licenses for the external engines are summarized
+above and linked in [docs/EXTERNAL_TOOLS.md](docs/EXTERNAL_TOOLS.md).
 
 If you identify a licensing concern or incompatibility, please open an issue at
 https://github.com/ZengZichao/phylodater/issues
 
 ## PhyloDater core license note
-
-These notes previously lived at the bottom of the `LICENSE` file. They were
-moved here so that `LICENSE` stays byte-identical to the standard MIT text
-(which also lets GitHub's license detection recognize the repository as MIT).
-The wording of the notes themselves is unchanged.
 
 PhyloDater depends on third-party libraries, each distributed under their own
 open-source licenses. Key license compatibility notes:

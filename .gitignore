@@ -47,11 +47,9 @@ htmlcov/
 .nox/
 *.cover
 .hypothesis/
-# pytest 的 tmp_path 基座（-p no:cacheprovider 也挡不住它）：实测会落一个
-# pytest-of-<user>/ 到仓库根。
+# pytest tmp_path base directories.
 pytest-of-*/
-# 一次性临时目录：本轮实测在仓库根出现过 tmpjpsxp8b3/ 这样的 mkdtemp 产物。
-# 只屏蔽仓库根，不屏蔽子目录里同名但被跟踪的内容。
+# Temporary directories created at the repository root.
 /tmp*/
 
 # ---------------- IDE / 编辑器 ----------------
@@ -72,16 +70,14 @@ benchmarks/results/
 example-results/
 test-data/output/
 test-data/benchmark/results/runs/
-# 变体 B（ML 树）的每次运行产物落在 results/ml_tree/runs/ 下，与变体 A 同性质：
-# 可重跑、体量大（PAML 的 .dat/rst/tmp*.trees 等），旧规则只盖住了
-# results/runs/，导致 ml_tree/runs/ 整树变成未跟踪噪声（本轮实测）。
+# Per-run outputs for all benchmark variants.
 test-data/benchmark/results/*/runs/
 figures/out/
 *.pem
 *.key
 
-# ---------------- Benchmark 输出结果（仅保留输入文件与结果快照）----------------
-# 每次运行的原始输出目录/中间产物仍然屏蔽（噪声大、可重跑生成）。
+# ---------------- Benchmark outputs ----------------
+# Per-run raw outputs and intermediate files are generated on demand.
 examples/benchmark/lsd2/
 examples/benchmark/mcmctree/
 examples/benchmark/pathd8/
@@ -93,14 +89,6 @@ examples/benchmark/failed_mdcat/
 examples/benchmark/degradation/gamma_seed*/
 examples/benchmark/degradation/uniform_seed*/
 examples/benchmark/summary.txt
-# 下面四份是手稿 Data availability 点名的机器可读结果快照，**必须随仓库归档**
-# （图 5 的绘图脚本 scripts/make_manuscript_figures.py 直接读取其中两份），
-# 因此不再列入忽略清单；重跑 scripts/tier1_manual_comparison.py 与
-# scripts/degradation_experiment.py 会覆盖它们。
-# examples/benchmark/comparison_table.tsv
-# examples/benchmark/runtime_metadata.json
-# examples/benchmark/degradation_results.json
-# examples/benchmark/tier1_manual_results.json
 
 # ---------------- Sphinx 文档构建产物 ----------------
 docs/api/_build/

@@ -21,8 +21,8 @@ PhyloDater 是一个统一的系统发育分子定年平台，整合多种主流
 
 ### 遵循的标准与格式
 
-- **树文件格式**：[Newick](https://en.wikipedia.org/wiki/Newick_format)（`.nwk`）、[Nexus](https://en.wikipedia.org/wiki/Nexus_file)（`.nex`）
-- **序列格式**：[FASTA](https://en.wikipedia.org/wiki/FASTA_format)、[FASTQ](https://en.wikipedia.org/wiki/FASTQ_format)
+- **树文件格式**：Newick（`.nwk`）、Nexus（`.nex`）
+- **序列格式**：FASTA（`.fasta`、`.fa`、`.fna`、`.faa`）、FASTQ（`.fastq`、`.fq`）
 - **配置格式**：YAML 1.2
 
 ### 主要特性
@@ -116,9 +116,8 @@ pip install -e .
 
 ### 前提条件
 
-每个定年方法都依赖一个外部引擎，需自行安装（不在 pip 依赖中）。下表于 2026-09-29
-根据在线 conda / PyPI 渠道元数据核实；没有现成包的方法会给出源码获取途径，而不是一
-条注定失败的命令。
+每个定年方法都依赖一个外部引擎，需自行安装（不在 pip 依赖中）。下表列出可用的
+安装途径；没有现成 conda / PyPI 包的方法需要从源码构建。
 
 | 软件 | 方法 | 来源 | 安装方式 |
 |------|------|------|----------|
@@ -131,13 +130,13 @@ pip install -e .
 | PATHd8 | PATHd8 | https://www2.math.su.se/PATHd8/ | **源码构建**（`cc PATHd8.c -lm -O3`）——conda/PyPI 已不再发布 |
 | MD-Cat | MD-Cat | https://github.com/uym2/MD-Cat | 源码（`pip install git+…`）——不在 PyPI/conda |
 
-各引擎在发布测试中实测到的版本、校验和与具体构建命令：
+各引擎的版本、校验和与具体构建命令：
 [docs/EXTERNAL_TOOLS_CN.md](docs/EXTERNAL_TOOLS_CN.md)。
 
-> **r8s 与 pyr8s 说明**：若 `pyr8s` 可导入，PhyloDater 会优先通过其原生 API 调用——
-> 它**只实现 NPRS**，因此配置里的 `method: PL` 会被忽略并告警；且其 `CONSTRAIN` 区间
-> 只是参考值而不会被强制执行（在发布验证机上实测）。若没有 `pyr8s`，则回退到
-> 由 `r8s_bin` 指定的命令行 `r8s` 二进制。
+> **r8s 与 pyr8s 说明**：若 `pyr8s` 可导入，PhyloDater 会优先通过其原生 API 调用。
+> `pyr8s` **只实现 NPRS**，因此配置里的 `method: PL` 会被忽略并告警，且其 `CONSTRAIN`
+> 区间只是参考值而不会被强制执行。若没有 `pyr8s`，则回退到由 `r8s_bin` 指定的命令行
+> `r8s` 二进制。
 
 ### 使用 Conda
 
@@ -146,7 +145,7 @@ conda create -n phylodater-env python=3.12
 conda activate phylodater-env
 conda install -c bioconda -c conda-forge paml iqtree   # MCMCTree + LSD2
 pip install phylodater
-# 其余引擎（已核实的路径，见 docs/EXTERNAL_TOOLS_CN.md）：
+# 其余引擎（见 docs/EXTERNAL_TOOLS_CN.md）：
 pip install wlogdate
 pip install git+https://github.com/iTaxoTools/pyr8s.git
 pip install git+https://github.com/uym2/MD-Cat.git
@@ -168,16 +167,12 @@ docker run -v $(pwd):/data phylodater dating \
     --method mcmctree
 ```
 
-> **镜像到底含有什么。** 镜像只构建了 **7 个引擎中的 3 个** —— MCMCTree（PAML）、
-> LSD2（IQ-TREE 2）与 PATHd8 —— 因此不能把它说成“支持全部 7 种方法”的平台。
-> 逐引擎的覆盖表见 [docs/EXTERNAL_TOOLS_CN.md](docs/EXTERNAL_TOOLS_CN.md) §7。
-> 请求一个引擎缺失的方法**不会静默跳过**，也**不会编造结果**：运行会依次打出
-> `<engine> not found`（含安装建议）、`... environment not available, skipping`、
-> `N methods failed: <method> (Environment not available)` 与 `No results to report`。
-> （2026-09-30 实测：在干净 sdist 安装、`PATH` 上没有任何引擎的情况下跑 CLI；
-> 与 `phylodater check` 可选依赖行所报告的行为一致。）本轮验证**没有执行**
-> `docker build` —— 验证机上没有 Docker/Podman 运行时 —— 所以镜像应按“此处未验证”
-> 对待，而不是“已测试”。
+> **镜像包含的内容。** 镜像包含 **7 个引擎中的 3 个**：MCMCTree（PAML）、
+> LSD2（IQ-TREE 2）与 PATHd8。逐引擎对照表见
+> [docs/EXTERNAL_TOOLS_CN.md](docs/EXTERNAL_TOOLS_CN.md) §7。
+> 请求未安装的引擎时，日志会给出 `<engine> not found` 及安装提示，并将该方法报告为
+> `Environment not available`，而不是产出结果。如果要在容器中使用其余方法，请按
+> [docs/EXTERNAL_TOOLS_CN.md](docs/EXTERNAL_TOOLS_CN.md) 的说明补充安装。
 
 ## 快速开始
 
@@ -187,7 +182,7 @@ docker run -v $(pwd):/data phylodater dating \
 phylodater check
 ```
 
-输出示例——下表由工具以中文发出并原样展示（2026-09-30 于发布环境实测）：
+输出示例——下表由工具以中文发出并原样展示：
 ```
 检查项                                      状态       信息
 ----------------------------------------------------------------------
@@ -358,7 +353,7 @@ phylodater [通用参数] <子命令> [子命令参数]
 | | `--outgroup` | 外群名称 | 无 |
 | | `--multi-tree-mode` | 多棵树模式（`split`/`first`/`last`/`random`/`ask`/`error`） | `error` |
 | 校准 | `--auto-calibrate` | 自动添加校准点 | 无 |
-| 执行控制 | `-j/--threads` | 并行 worker 线程数；仅在显式给出时生效，否则依次为 环境变量 `PHYLODATER_THREADS` > 配置文件 `software.common.nthreads` > 默认 `4`（审阅项 E-6） | 不指定（走上述优先级链） |
+| 执行控制 | `-j/--threads` | 并行 worker 线程数；显式给出时直接使用，否则依次取环境变量 `PHYLODATER_THREADS` > 配置文件 `software.common.nthreads` > 默认 `4` | 不指定（走上述优先级链） |
 | | `--seed` | 全局随机种子 | 自动生成 |
 | | `--dry-run` | 干运行模式（仅验证） | 否 |
 | | `--mol-type` | 序列分子类型（`DNA`/`RNA`/`protein`） | 自动检测 |
@@ -627,7 +622,7 @@ software:
     initial_smooth: 100
 
   lsd2:
-    model: LG+G
+    model: GTR+G   # 核酸模型；蛋白比对请改用 LG+G
 ```
 
 配置优先级：默认值 < YAML 文件 < 命令行参数。PhyloDater 会对所有值做类型检查，并按各方法的 schema 校验。
@@ -671,28 +666,26 @@ software:
 
 - 版本号遵循语义化版本 `MAJOR.MINOR.PATCH`；发布版本静态锁定为 `0.1.0`（写于 `pyproject.toml` 与 `phylodater/_version.py`）——包内不再内置由 Git 派生的 `.dev`/哈希等版本迭代串
 - 在 Git 工作区内，`--version` 会额外报告当前短提交哈希，用于技术支持
-- CI 自动运行 `phylodater check` 验证所有测试用例
+- CI 会运行 `phylodater check` 与自动化测试套件
 
 `--version` 输出示例：
 ```
 PhyloDater 0.1.0
 License: MIT License
-Updated: 2026-07-12
+Updated: 2026-09-17
 git: abc1234
 deps: BioPython=1.87, ETE3=3.1.3, DendroPy=5.0.8, NumPy=2.4.6
 ```
 
 ### 测试通过环境
 
-发布验证在 Python 3.12.14 的 conda 环境中完成，该环境装有全部七个引擎；操作系统、
-库版本、引擎版本及其来源见 [docs/EXTERNAL_TOOLS_CN.md](docs/EXTERNAL_TOOLS_CN.md)。
-套件具备可移植性：在未装齐引擎的机器上运行 `python -m pytest tests` 仍然通过，因为
-依赖外部引擎的测试会带明确原因跳过而非失败。
+PhyloDater 支持 Python 3.9–3.14。测试套件具备可移植性：依赖外部引擎的测试在引擎
+可用时执行，否则带明确原因跳过。引擎安装说明见
+[docs/EXTERNAL_TOOLS_CN.md](docs/EXTERNAL_TOOLS_CN.md)，测试方法见
+[docs/TESTING_CN.md](docs/TESTING_CN.md)。
 
-> **覆盖率说明**：在验证环境上实测 `pytest tests --cov=phylodater` 为 **67.87%**
-> （加 `-m "not slow"` 为 67.89%，可见该数字不依赖引擎是否装齐）。`pyproject.toml`
-> 中的 CI 门槛为 `fail_under = 60`——相对实测值留出余量以吸收 CI 平台差异；它是下限，
-> 不是目标值。
+> **覆盖率门槛**：CI 要求最低行覆盖率为 60%（`pyproject.toml` 中的 `fail_under`）。
+> 该阈值是下限，不是目标值。
 
 ## 示例数据
 
@@ -700,9 +693,13 @@ deps: BioPython=1.87, ETE3=3.1.3, DendroPy=5.0.8, NumPy=2.4.6
 
 ```
 examples/
-├── tree.nwk            # 示例树文件（Newick 格式）
-├── alignment.fasta     # 示例序列比对文件（FASTA 格式）
-└── calibrations.yaml   # 示例校准点配置文件
+├── tree.nwk            # 示例树（Newick）
+├── alignment.fasta     # 示例序列比对（FASTA）
+├── calibrations.yaml   # 示例校准配置（YAML）
+├── taxonomy.tsv        # 示例分类学表格
+├── truth.yaml          # 仿真真实节点年龄
+├── checksums.sha256    # SHA-256 校验和
+└── benchmark/          # 手工对照与约束降级实验的输入
 ```
 
 > **数据来源**：示例数据为模拟数据，仅供功能测试使用，不涉及任何真实生物样本或隐私数据。
@@ -730,8 +727,8 @@ phylodater/
 │   │                        #   插件、自检
 │   ├── models/              # 数据模型（树、约束、校准点、结果）
 │   ├── services/            # 分类学解析、校准加载/解析、验证、定根、名称映射
-│   ├── viz/                 # 可视化（定年图、树/地理图、后端）
-│   └── data -> viz/data/    # 随包发布的地质年代表（CSV package data）
+│   └── viz/                 # 可视化（定年图、树/地理图、后端）
+│       └── data/            # 随包发布的地质年代表（CSV package data）
 ├── examples/                # mini 示例数据集（含 truth.yaml 与校验和）
 ├── test-data/
 │   └── benchmark/           # 带真值的参考基准数据集 + 生成脚本
@@ -739,7 +736,7 @@ phylodater/
 │       ├── truth.yaml / calibrations.yaml / checksums.sha256
 │       └── results/         # 归档的 scorecard.tsv、node_ages.tsv、
 │                            #   benchmark_results.json（含 ml_tree/ 变体）、
-│                            #   PYTHON_SUPPORT_MATRIX.txt
+│                            #   PYTHON_SUPPORT_MATRIX.txt、validation_log.txt
 ├── tests/
 │   ├── unit/                # 快速、全 mock
 │   ├── functional/          # CLI / 流水线行为
@@ -770,8 +767,8 @@ phylodater/
 | 发布验证套件（真实引擎、端到端） | [`tests/validation/`](tests/validation/) |
 
 ```bash
-phylodater check                     # 26 项自检，无需外部引擎
-python -m pytest tests -q            # 全部自动化测试（1489 项）
+phylodater check                     # 环境自检，无需外部引擎
+python -m pytest tests -q            # 全部自动化测试
 python scripts/run_reference_benchmark.py   # 七个引擎对真值评分
 ```
 
@@ -795,11 +792,11 @@ python scripts/run_reference_benchmark.py   # 七个引擎对真值评分
 
 - [快速入门指南](QUICKSTART_CN.md)
 - [文档目录](docs/README_CN.md)
-- [测试指南](docs/TESTING_CN.md)
-- [外部定年引擎](docs/EXTERNAL_TOOLS_CN.md)
-- [API 参考](docs/api/)
 - [架构](docs/ARCHITECTURE_CN.md) · [错误码](docs/ERROR_CODES_CN.md)
-- [贡献指南](CONTRIBUTING_CN.md)
+- [测试指南](docs/TESTING_CN.md) · [外部定年引擎](docs/EXTERNAL_TOOLS_CN.md)
+- [Conda 打包](docs/CONDA_PACKAGING_CN.md) · [API 参考](docs/api/)
+- [引用指南](CITATION_CN.md) · [贡献指南](CONTRIBUTING_CN.md)
+- [安全策略](SECURITY_CN.md) · [第三方许可证](THIRD_PARTY_LICENSES_CN.md)
 
 所有文档均有中英两个版本（中文版为 `*_CN.md`），其中英文为权威版本（并列时排在前面）。
 
@@ -834,6 +831,4 @@ BibTeX 格式：
 }
 ```
 
-完整的引用指引（机器可读 CFF、引擎引用、本软件的 Zenodo DOI
-10.5281/zenodo.23067037，以及“目前没有论文 DOI”这一事实）
-见 [CITATION_CN.md](CITATION_CN.md)。
+完整引用信息（含机器可读 CFF 与引擎引用）见 [CITATION_CN.md](CITATION_CN.md)。

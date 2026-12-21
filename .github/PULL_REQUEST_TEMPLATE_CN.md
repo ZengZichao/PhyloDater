@@ -18,3 +18,4 @@
 - [ ] 本地通过 `black --check` / `isort --check` / `ruff check` / `mypy phylodater`
 - [ ] 新增或修改的逻辑有测试覆盖（`pytest`）
 - [ ] 双语文档成对更新（`*.md` + `*_CN.md`）
+- [ ] 涉及文档变更时，`python scripts/check_docs.py` 通过

@@ -7,7 +7,8 @@ Submodules
 phylodater.cli.main module
 --------------------------
 
-.. automodule:: phylodater.cli.main
+.. automodule::
+   phylodater.cli.main
    :members:
    :undoc-members:
    :show-inheritance:
@@ -15,7 +16,8 @@ phylodater.cli.main module
 Module contents
 ---------------
 
-.. automodule:: phylodater.cli
+.. automodule::
+   phylodater.cli
    :members:
    :undoc-members:
    :show-inheritance:

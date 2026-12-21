@@ -26,6 +26,7 @@
 | [ARCHITECTURE_CN.md](ARCHITECTURE_CN.md) | 包结构与模块职责 |
 | [ERROR_CODES_CN.md](ERROR_CODES_CN.md) | 退出码与异常类含义 |
 | [CONDA_PACKAGING_CN.md](CONDA_PACKAGING_CN.md) | 为 conda 打包 PhyloDater（及其引擎） |
+| [../CITATION_CN.md](../CITATION_CN.md) | 软件引用、Zenodo DOI、BibTeX 与引擎引用 |
 | [../CONTRIBUTING_CN.md](../CONTRIBUTING_CN.md) | 开发环境、代码风格、测试与文档要求 |
 | [../SECURITY_CN.md](../SECURITY_CN.md) | 漏洞报告与范围 |
 | [../THIRD_PARTY_LICENSES_CN.md](../THIRD_PARTY_LICENSES_CN.md) | 依赖与引擎许可 |
@@ -37,6 +38,7 @@
 | [`../test-data/benchmark/`](../test-data/benchmark/) | 带真值的精度基准（仿真的树/比对、真实节点年龄、校准、生成脚本、归档结果） |
 | [`../test-data/input/`](../test-data/input/) | 合法 / 非法 / 边界场景输入，用于手工端到端核查 |
 | [`../examples/`](../examples/) | 快速入门使用的小型示例输入 |
+| [`../tutorials/`](../tutorials/) | 英文与中文 Jupyter 快速上手 notebook |
 | [`../tests/`](../tests/) | 自动化测试：`unit`、`functional`、`integration`，以及 `validation` 发布验证套件 |
 
 ## API 参考（Sphinx）
@@ -48,8 +50,9 @@ pip install -e ".[dev]"
 sphinx-build -b html docs/api docs/api/_build
 ```
 
-来源文件：`api/index.rst`（toctree）、`api/conf.py`（配置），以及每个包模块对应的
-一个 `.rst`。新增模块时需要添加其 `phylodater.<module>.rst` 并在 `api/index.rst` 中列入。
+来源文件：`api/index.rst`（toctree）、`api/conf.py`（配置），以及每个包对应的一个
+`.rst`。新增模块时需将其加入所属包的 `phylodater.<package>.rst` 模块列表（新增包还需在
+`api/index.rst` 中列入 toctree）。
 
 ## 新增或修改文档
 

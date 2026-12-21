@@ -2,10 +2,8 @@
 
 # 测试指南
 
-本文说明 **PhyloDater 是如何被测试的**、每一项测试为何这样设计，以及如何复现
-全部结果。本文属于发布内容的一部分：
-测试数据、测试工装（harness）、预期判据与实测结果一并随包发布，评审者无需自行重建
-即可重跑整套验证。
+本文说明 **PhyloDater 是如何被测试的**、测试为何这样设计，以及如何复现验证过程。
+测试数据、测试工装（harness）与预期判据随包发布，可直接重跑验证。
 
 范围：对全部七个受支持定年方法的功能验证，以及保护这些方法的单元 / 集成 / 安全测试层。
 
@@ -30,10 +28,10 @@ PhyloDater 声称支持七个 `dating` 方法。每个方法都是不同引擎�
 
 ```
 tests/
-├── unit/          30 个文件 - 纯 Python：模型、约束、配置、服务、适配器逻辑
-├── functional/    12 个文件 - CLI 行为、输入校验、报告、安全、可视化
-├── integration/    4 个文件 - 多步流水线、绘图、引擎原始调用冒烟测试
-└── validation/    29 个文件 - 发布验证套件（真实引擎、端到端）
+├── unit/          纯 Python：模型、约束、配置、服务、适配器逻辑
+├── functional/    CLI 行为、输入校验、报告、安全、可视化
+├── integration/   多步流水线、绘图、引擎原始调用冒烟测试
+└── validation/    发布验证套件（真实引擎、端到端）
     ├── unit/ adapters/ functional/ integration/ security/
     ├── fixtures/        静态输入（树、比对、校准、配置）
     ├── helpers.py       引擎可用性探测 + CLI 运行器
@@ -119,7 +117,7 @@ class TestMCMCTreeBenchmark: ...
 
 随包基准使用的门槛是：**MAE ≤ 10 Ma**，且**最差节点的相对误差 ≤ 0.5**。
 门槛刻意放宽到足以吸收 3 kb 比对的统计噪声，又足够严格，以至于会"静默错标数量级"的
-方法（例如下方第 8 项检查 / 缺陷表中记录的单位问题）必然被拦下。
+方法（例如单位换算错误）必然被拦下。
 
 如何从各引擎输出中还原节点年龄——这一点至关重要，读错了整套基准就作废：
 
@@ -140,11 +138,10 @@ class TestMCMCTreeBenchmark: ...
 # 1. 环境（七个引擎齐备）——见 EXTERNAL_TOOLS_CN.md
 conda activate phylodater
 
-# 2. Python 层自检（26 项，无需外部引擎）
+# 2. Python 层自检（无需外部引擎）
 phylodater check
 
-# 3. 全部自动化测试（共收集 1 489 项：1 487 passed、2 skipped；
-#    引擎缺失时依赖它的测试会跳过）
+# 3. 全部自动化测试（引擎缺失时依赖它的测试会跳过）
 python -m pytest tests -q
 
 # 4. 仅发布验证套件（真实引擎、端到端）
@@ -159,8 +156,8 @@ python scripts/run_reference_benchmark.py \
 基准参数（下文的 MD-Cat 敏感性检查就是这么做的）；`--timeout` 单方法超时；
 `--seed`（默认 42）传给 PhyloDater；`-m "not slow"` 排除依赖引擎的测试。
 
-参考机器（48 物理核）上的耗时：七个方法的完整基准约 2 分钟，其中 treePL 约 1 分钟
-（交叉验证搜索），MCMCTree 在使用下文缩减版 MCMC 参数时约 15 秒。
+耗时取决于 CPU 核数与可用引擎；在七方法基准中，treePL（交叉验证搜索）与 MCMCTree
+通常是主要耗时项。
 
 发布门禁不只有测试套件：`black --check`、`isort --check`、`ruff check`、
 `python scripts/check_docs.py` 与 `mypy phylodater`（开启 `disallow_untyped_defs` 与
@@ -212,21 +209,7 @@ PATHd8 交叉核验：按上游源码构建的二进制（Dockerfile 的配方�
 `mcmctree.tree` 中实际存在的约束逐条比对，缺少任何一条即中止运行，绝不在约束被悄悄
 削弱的情况下继续计算。
 
-## 9. 与已修复缺陷绑定的回归测试
-
-本轮测试工作发现的每个缺陷都由对应测试"钉住"，避免问题复发：
-
-| 缺陷 | 修复前的表现 | 钉住它的测试 |
-|------|--------------|--------------|
-| LSD2 默认替换模型是氨基酸模型（`LG+G`），但流程针对核酸比对 | IQ-TREE 2 报 `ERROR: File not found LG`，方法完全无法运行 | `TestLSD2ModelResolution`（5 个用例） |
-| MD-Cat 的 `--CI` 以逗号拼接的单个串传入 | 上游 `int("100,0.025,0.975")` 抛 `ValueError`；默认开启的 CI 让每次运行都失败 | `TestMDCatCliContract` |
-| MD-Cat CI 默认 100 次 bootstrap | 数小时的隐式运行开销 | `TestMDCatConfig::test_ci_parameters` |
-| PAML 版本闸门要求逐字相等（`4.10.8`） | bioconda 的 `paml` 4.10.10——即文档给出的安装途径——被直接拒跑 | `tests/unit/adapters/test_mcmctree_method.py` 中的版本系列兼容性测试 |
-| `runtime_metadata.json` 从不记录引擎版本 | 随包发布的结果缺少引擎溯源信息 | 适配器版本记录 + 基准评分卡 |
-| 三个测试断言的是**进程级** `sys.modules` | 它们只因测试顺序（可视化测试导入了 ete3）而失败，与产品行为无关 | `module_imports_cleanly` fixture（子进程探测） |
-| MCMCTree 原始调用冒烟测试写出 `BDparas = 1 1 0.1` | PAML ≥ 4.10 中止："BDparas: expect flag for birth-death process prior" | `tests/integration/full_pipeline/test_all_dating_tools.py` 中已修正的控制文件串 |
-
-## 10. 已知局限（已接受、已记录、不隐藏）
+## 9. 已知局限
 
 * **Docker 镜像只覆盖七个引擎中的三个**（MCMCTree、LSD2、PATHd8），详见
   [EXTERNAL_TOOLS_CN.md](EXTERNAL_TOOLS_CN.md) §7。

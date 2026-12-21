@@ -13,6 +13,7 @@ Subpackages
    phylodater.infrastructure
    phylodater.models
    phylodater.services
+   phylodater.viz
 
 Module contents
 ---------------

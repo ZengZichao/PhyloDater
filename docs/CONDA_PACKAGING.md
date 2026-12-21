@@ -2,11 +2,11 @@
 
 # Conda Packaging Guide for PhyloDater
 
-This guide explains how to publish PhyloDater to conda (bioconda).
+This guide explains how to package and publish PhyloDater on conda channels.
 
 ## Option 1: Contributing via Bioconda
 
-### 1. Prepare recipe
+### 1. Prepare the recipe
 
 Create `recipes/phylodater/meta.yaml`:
 
@@ -29,8 +29,6 @@ requirements:
   run:
     - python >=3.9
     - biopython >=1.79
-    - ete3 >=3.1.2
-    - ete4 >=3.0.0
     - dendropy >=4.5.0
     - pyyaml >=6.0
     - scipy >=1.9.0
@@ -46,7 +44,7 @@ test:
     - pytest
 
 about:
-  home: https://github.com/yourusername/phylodater
+  home: https://github.com/ZengZichao/phylodater
   license: MIT
   license_family: MIT
   summary: Multi-software parallel platform for phylogenetic molecular dating
@@ -55,82 +53,75 @@ about:
     that integrates multiple dating software tools.
 ```
 
-### 2. Contribution Steps
+Optional visualization dependencies (`ete3`, `ete4`, and `plotly`) are not
+required by the core package and can be installed separately by users.
+
+### 2. Contribution steps
 
 1. Fork https://github.com/bioconda/bioconda-recipes
-2. Add your recipe to `recipes/phylodater/`
+2. Add the recipe to `recipes/phylodater/`
 3. Submit a Pull Request
-4. Wait for review and merge
+4. Wait for CI tests and recipe review to complete
 
 ### 3. Notes
 
 - Bioconda only accepts open source (OSI-approved) licenses
 - Dependencies must be available in conda-forge or bioconda
-- External software (PAML, IQ-TREE2, etc.) requires separate installation
+- External dating engines (PAML, IQ-TREE 2, treePL, PATHd8, etc.) are installed separately
 
 ## Option 2: conda-forge
 
-### 1. Create a Feedstock
-
-1. Visit https://github.com/conda-forge/phylodater-feedstock
-2. Click "Fork"
-3. Edit `recipe/meta.yaml`
-4. Submit a PR
-
-### 2. Automatic build
-
-After merge, conda-forge will automatically:
-- Build packages for multiple platforms
-- Upload to conda-forge channel
-- Update the build status
+1. Submit the recipe through
+   [conda-forge/staged-recipes](https://github.com/conda-forge/staged-recipes).
+2. After review and merge, conda-forge creates a feedstock repository and
+   builds packages for supported platforms.
+3. Future updates are made through Pull Requests to that feedstock.
 
 ## Option 3: Personal conda channel
 
-### 1. Using conda build
+### 1. Build the package
 
 ```bash
-# Install conda build
 conda install conda-build
 
-# Build package
 conda build recipes/phylodater -c conda-forge
 
-# upload to channel
 anaconda upload /path/to/build/package.tar.bz2
 ```
 
-### 2. Share your channel
+### 2. Use the channel
 
 ```bash
-# Add channel
 conda config --add channels your_channel_name
-
-# Install
 conda install phylodater
 ```
 
-## Recommended Option
+## Recommended channel
 
-**Bioconda is strongly recommended**, for the following reasons:
+**Bioconda is recommended** because it is widely used in the biology community,
+builds and tests recipes automatically, and resolves bioinformatics dependencies
+through conda-forge and bioconda.
 
-1. Widely used in the biology community
-2. Automatic build and testing
-3. Robust dependency resolution
-4. Comprehensive documentation: https://bioconda.github.io/contributor/index.html
+## External engine installation
 
-## External Software Installation Suggestions
+Conda packages do not bundle the external dating engines. Install them separately
+using the routes documented in [EXTERNAL_TOOLS.md](EXTERNAL_TOOLS.md).
 
-Since conda cannot directly bundle commercial/complex software, the following approaches are recommended:
-
-### Option A: Install dependency software via conda
+### Option A: Install available engines from conda and PyPI
 
 ```bash
-conda install -c bioconda paml iqtree r8s treepl pathd8
+conda install -c bioconda paml iqtree
+pip install wlogdate
+pip install git+https://github.com/iTaxoTools/pyr8s.git
+pip install git+https://github.com/uym2/MD-Cat.git
 ```
 
-### Option B: Configure paths via environment variables
+`treePL` and `PATHd8` require a source build (or a local conda build plus
+`patchelf` for treePL); see [EXTERNAL_TOOLS.md](EXTERNAL_TOOLS.md) §3–§4.
 
-Users specify paths in the configuration file after installation:
+### Option B: Configure paths in the configuration file
+
+Users specify engine paths after installation:
 
 ```yaml
 software_paths:
@@ -145,22 +136,21 @@ software_paths:
 ## Testing conda builds
 
 ```bash
-# Local test
 conda install conda-verify
 conda build recipes/phylodater --test
 
-# Complete build workflow
-conda build recipes/phylodater --output --python 3.10
+conda build recipes/phylodater --output --python 3.12
 ```
 
-## Supported Dating Methods
+## Supported dating methods
 
-PhyloDater supports the following dating software; each one requires separate installation:
+PhyloDater supports the following dating software; each one requires separate
+installation:
 
 | Method | Dependency | Note |
 |--------|-----------|------|
 | MCMCTree | paml | Bayesian dating tool in the PAML package |
-| LSD2 | iqtree | Fast dating method in IQ-TREE2 |
+| LSD2 | iqtree | Fast dating method in IQ-TREE 2 |
 | r8s | r8s or pyr8s | Classical molecular clock dating tool |
 | treePL | treepl | Penalized likelihood-based dating method |
 | PATHd8 | pathd8 | Molecular clock calibration method |

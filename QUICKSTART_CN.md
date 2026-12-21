@@ -2,8 +2,6 @@
 
 # PhyloDater 快速入门指南
 
-> **最后更新**：2026-07-12
-
 本指南将帮助你在 5 分钟内运行第一次 PhyloDater 分析。
 
 ## 1. 安装（1 分钟）
@@ -28,8 +26,8 @@ pip install git+https://github.com/uym2/MD-Cat.git          # MD-Cat
 # 见 docs/EXTERNAL_TOOLS_CN.md §3-§4。
 ```
 
-> `conda install -c bioconda r8s treepl pathd8 pyr8s` 在今天**不能工作**：这四个包已
-> 不在该渠道上。请不要把这一行拷进流水线或 Dockerfile。
+> `r8s`、`treePL`、`PATHd8` 与 `pyr8s` 目前不在 bioconda 频道上；请使用上方的包安装
+> 或源码构建方式。
 
 ### 验证安装
 
@@ -188,8 +186,11 @@ phylodater dating \
     -c calibrations.yaml \
     -o results/ \
     --method lsd2 \
-    --method-args "model=WAG+G"
+    --method-args "model=GTR+G"
 ```
+
+示例比对为核酸数据，因此这里使用 `GTR+G`；若为蛋白比对，请选择 `LG+G` 或 `WAG+G`
+等蛋白模型。
 
 ### 指定初始平滑（treePL）
 

@@ -25,8 +25,8 @@ There are no automated tests in this directory; the tests are in [`tests/`](../t
 | `truth.yaml` | generation parameters (seed, rate, model, length) plus the true age of all 12 internal nodes, keyed by MRCA leaf pair |
 | `generate_benchmark_dataset.py` | deterministic generator; `--include-ml-tree` regenerates `tree_ml.nwk` with IQ-TREE 2 |
 | `results/` | archived outcome of the release run: `scorecard.tsv`, `node_ages.tsv`, `benchmark_results.json`, plus `ml_tree/` for the ML variant |
-| `results/PYTHON_SUPPORT_MATRIX.txt` | evidence behind the declared Python support matrix: per-version dependency resolution and the `tests/unit` result measured on 3.8–3.14 |
-| `results/validation_log.txt` | verbatim output of the final verification command set (pytest, `phylodater check`, formatters, `check_docs.py`, mypy, both benchmark variants) |
+| `results/PYTHON_SUPPORT_MATRIX.txt` | Python support matrix: per-version dependency resolution and `tests/unit` results across the tested Python versions |
+| `results/validation_log.txt` | archived output of the verification commands in [docs/TESTING.md](../docs/TESTING.md) §5 (pytest, `phylodater check`, formatters, `check_docs.py`, mypy, both benchmark variants) |
 | `checksums.sha256` | SHA-256 of every file above (per-run scratch under `results/runs/` is excluded) |
 
 Why a simulated dataset: real fossil calibrations cannot serve as ground truth,
@@ -47,15 +47,13 @@ python scripts/run_reference_benchmark.py --tree-file tree_ml.nwk \
 ```
 
 `results/runs/` (per-method dated trees, comparison tables, logs) is regenerated on
-demand and git-ignored; the summary files plus the two evidence files above are what
-ships with the release.
+demand and git-ignored; the summary files and archived logs above are tracked.
 
-`results/validation_log.txt` is not produced by the benchmark harness — it is the
-archived terminal output of the release-gate commands listed in
-[docs/TESTING.md](../docs/TESTING.md) §5, captured in one pass on the validation
-host and committed unchanged (its header records the `git HEAD` it was run against;
-the log file and its checksum entry are necessarily added by the following commit).
-Re-capture it the same way before any release.
+`results/validation_log.txt` is terminal output archived separately from the
+benchmark harness. It records the verification commands listed in
+[docs/TESTING.md](../docs/TESTING.md) §5 and the `git HEAD` they were run against.
+Regenerate it before a release. The checksum manifest covers the archived files;
+update `checksums.sha256` whenever tracked content under `benchmark/` changes.
 
 ## `input/` — scenario inputs
 

@@ -3,8 +3,8 @@
 # Verify    : (cd examples && sha256sum -c checksums.sha256)
 #
 # Per-run output under results/runs/ is deliberately excluded.
-2f97e89593c5bcdbf82804055d3b40d19a11027e78a4ab51248cd9e0d1153cca  README.md
-d71ffa904631aeecb8942dd8e4d061d5528c1c8f4346f8bd21673a780b7bbcea  README_CN.md
+c87a7b391ef7dcf782d5a69d275eb52257fb6209d4030d76f2cdd2ff56649c15  README.md
+8af66280a47424ff39f052f28f464988f0dd696604af2e9606ef5cd78124faf6  README_CN.md
 51215ed8034acfce8e9c38d99c4242df1ba12cd8a29782496f2913e69272eadd  alignment.fasta
 7b4e7d636a8013d0df86b8bb5554ca14cb17b5c80852c1b8f89b4f6415470262  benchmark/degradation/alignment.fasta
 c4cd28d1807fa881c3efdd5321471dda25a14d05afaae5cf271f667bba0396a2  benchmark/degradation/calibrations_gamma.yaml

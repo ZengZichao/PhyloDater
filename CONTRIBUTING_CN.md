@@ -2,8 +2,6 @@
 
 # 贡献指南
 
-> **最后更新**：2026-04-09
-
 感谢你考虑为 PhyloDater 贡献代码。
 
 ## 如何贡献
@@ -39,7 +37,7 @@
 ### 1. 克隆仓库
 
 ```bash
-git clone https://github.com/yourusername/phylodater.git
+git clone https://github.com/ZengZichao/phylodater.git
 cd phylodater
 ```
 
@@ -65,7 +63,7 @@ pip install git+https://github.com/uym2/MD-Cat.git        # MD-Cat
 python -m pytest tests -q                 # 开发者套件 + 发布验证套件
 python -m pytest tests -m "not slow" -q   # 跳过调用真实引擎的测试
 python -m pytest tests/validation -q      # 仅发布验证套件
-phylodater check                          # 26 项环境自检
+phylodater check                          # 环境自检
 ```
 
 依赖外部引擎的测试在二进制缺失时会带原因自行跳过，因此即使机器上七个引擎一个也没装，
@@ -86,15 +84,14 @@ mypy   phylodater            # 阻断门禁，必须保持 0 错误
 
 **CI 门禁约定**（`.github/workflows/ci.yml`）：
 
-| 工具 | 是否阻断 | 当前状态 |
-|------|----------|----------|
-| `black --check`、`isort --check` | 是 | 已全部通过；配置在 `pyproject.toml`（`line-length = 88`，isort `profile = "black"`） |
-| `ruff check` | 是 | `phylodater`、`tests`、`scripts`、`test-data` 已全部通过 |
-| `mypy phylodater` | 是 | **0 个错误**（54 个源文件） |
+| 工具 | 是否阻断 | 要求 |
+|------|----------|------|
+| `black --check`、`isort --check` | 是 | 无格式差异；配置在 `pyproject.toml`（`line-length = 88`，isort `profile = "black"`） |
+| `ruff check` | 是 | `phylodater`、`tests`、`scripts`、`test-data` 无告警 |
+| `mypy phylodater` | 是 | **0 个错误** |
 
-mypy 已重新成为阻断门禁。`pyproject.toml` 里 `disallow_untyped_defs` 与
-`warn_return_any` 均为**开启**；它们曾经暴露的欠债（397 个错误；打开两个开关则 759 个）
-已清偿。保持为 0 的实操规则：
+mypy 是阻断门禁，`pyproject.toml` 中已开启 `disallow_untyped_defs` 与
+`warn_return_any`。保持 0 错误的规则：
 
 - 标注，而不是压制。用 `# type: ignore`、把返回类型写成 `-> Any`、或靠 `cast()` 让报错
   消失都在禁止之列；`cast` 只允许用于“第三方库无标注”处，且要用注释写明真实类型的来源。
@@ -112,52 +109,21 @@ mypy 已重新成为阻断门禁。`pyproject.toml` 里 `disallow_untyped_defs` 
 
 所有面向用户的文档都有英文（权威、裸文件名）与中文（`_CN` 后缀）两个版本，且顶部的
 语言切换行将英文排在首位——完整约定见 [docs/README_CN.md](docs/README_CN.md)。对已
-记录行为的修改，必须在同一次提交内同时更新两份文件，否则该修改不算完成。
+记录行为的修改，必须在同一次提交内同时更新两份文件，否则该修改不算完成。提交前运行
+`python scripts/check_docs.py`，检查链接、双语配对与语言切换行。
 
 ## 项目结构
 
 ```
 phylodater/
-├── phylodater/              # 主包
-│   ├── adapters/            # 定年方法适配器
-│   │   ├── lsd2_method.py
-│   │   ├── mcmctree_method.py
-│   │   ├── mdcat_method.py
-│   │   ├── pathd8_method.py
-│   │   ├── r8s_pyr8s_method.py
-│   │   ├── treepl_method.py
-│   │   └── wlogdate_method.py
-│   ├── cli/                 # 命令行接口
-│   │   └── main.py
-│   ├── core/                # 核心接口和异常
-│   │   ├── comparison_reporter.py
-│   │   ├── exceptions.py
-│   │   ├── method_interface.py
-│   │   └── pipeline.py
-│   ├── infrastructure/      # 基础设施
-│   │   ├── alignment_metadata.py
-│   │   ├── auto_naming.py
-│   │   ├── checkpoint.py
-│   │   ├── configuration.py
-│   │   ├── logging.py
-│   │   └── process_runner.py
-│   ├── models/              # 数据模型
-│   │   ├── calibration.py
-│   │   ├── constraints.py
-│   │   ├── results.py
-│   │   └── tree.py
-│   └── services/            # 服务层
-│       ├── calibration_loader.py
-│       ├── calibration_resolver.py
-│       ├── name_mapping.py
-│       ├── taxonomy_parser.py
-│       ├── tree_rooting.py
-│       └── tree_validator.py
-├── docs/                   # 文档
-│   ├── api/                # API 文档
-│   └── dev/                # 开发文档
-├── examples/                # 示例数据
-└── tests/                   # 测试文件
+├── phylodater/       # 主包：adapters、cli、core、infrastructure、
+│                     #   models、services、viz
+├── docs/             # 文档（英文权威 + _CN 译本），API 参考在 docs/api/
+├── examples/         # 快速入门使用的小型示例输入
+├── test-data/        # 带真值基准与场景输入
+├── tutorials/        # Jupyter 快速上手 notebook（英文 + 中文）
+├── tests/            # unit、functional、integration、validation 套件
+└── scripts/          # 基准、文档检查与实验工具
 ```
 
 ## 添加新的定年方法
@@ -165,7 +131,7 @@ phylodater/
 1. 在 `phylodater/adapters/` 创建新的适配器类
 2. 继承 `DatingMethod` 基类
 3. 实现所有抽象方法
-4. 在类定义上方用装饰器注册：`@DatingMethodRegistry.register("method_name")`（审阅项 E-7）。显式两参数调用 `DatingMethodRegistry.register("method_name", YourClass)` 依然有效，两者等价。
+4. 在类定义上方用装饰器注册：`@DatingMethodRegistry.register("method_name")`。显式两参数调用 `DatingMethodRegistry.register("method_name", YourClass)` 同样受支持，两者等价。
 5. 添加单元测试
 
 ### 适配器模板
@@ -238,8 +204,8 @@ class YourMethod(DatingMethod[YourMethodConfig]):
         pass
 
 
-# 注册已由类定义上方的 @DatingMethodRegistry.register("your_method") 完成（E-7）。
-# 历史的两参数形态仍然有效，两种写法等价：
+# 注册由类定义上方的 @DatingMethodRegistry.register("your_method") 完成。
+# 显式两参数写法同样受支持：
 # DatingMethodRegistry.register("your_method", YourMethod)
 ```
 

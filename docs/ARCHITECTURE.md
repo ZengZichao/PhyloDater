@@ -69,6 +69,7 @@ PhyloDater adopts a layered architecture design, following the separation of con
 **Main Components**:
 - `method_interface.py`: Dating method abstract interface and registry
 - `pipeline.py`: Workflow engine (sequential and parallel)
+- `batch_processor.py`: Batch-processing orchestration for multiple datasets
 - `comparison_reporter.py`: Comparison report generation
 - `exceptions.py`: Exception hierarchy
 
@@ -121,10 +122,32 @@ PhyloDater adopts a layered architecture design, following the separation of con
 - `checkpoint.py`: Checkpoint management (MCMCTree support)
 - `auto_naming.py`: Output file automatic naming
 - `alignment_metadata.py`: Sequence alignment metadata extraction
+- `container.py`: Container and HPC environment detection and path handling
+- `plugins.py`: Plugin discovery and loading
+- `runtime_metadata.py`: Machine-readable run metadata and provenance
+- `safe_io.py`: Path-safe file output helpers
+- `self_test.py`: Environment self-test implementation
+- `signal_handler.py`: Signal handling and graceful shutdown
+- `software_dependencies.py`: External software availability and version checks
 
 **Design Principles**:
 - **Dependency Inversion**: Upper layers depend on abstract interfaces, not concrete implementations
 - **Cross-Cutting Concerns**: Logging, configuration and other functions are centrally managed
+
+### 7. Visualization Layer
+
+**Responsibility**: Produces dated-tree and geological-timescale figures from result models.
+
+**Main Components**:
+- `tree_plot.py`: Node coordinates and dated-tree plotting
+- `dating_figure.py`: Main `DatingFigure` class and figure assembly
+- `geo_plot.py`: Geological timescale plotting
+- `backends.py`: Plotting-backend abstraction (`matplotlib` default; `plotly` backend hook)
+- `data/`: Bundled geological timescale table
+
+**Design Principles**:
+- **Separation from execution**: Visualization consumes result and tree models without importing the CLI or pipeline layers
+- **Backend abstraction**: Plotting operations are routed through backend classes so new renderers can be added independently
 
 ## Data Flow
 
@@ -172,7 +195,7 @@ Input files
 **Decision**: Use dataclass to implement age constraint type hierarchy
 
 **Rationale**:
-- Type safety: Compile-time checking
+- Type safety: Static type checking
 - Immutability: Prevents accidental modification
 - Self-documenting: Code is documentation
 
@@ -181,7 +204,7 @@ Input files
 **Decision**: Use class-level registry rather than configuration file
 
 **Rationale**:
-- Type safety: Compile-time validation of adapter existence
+- Type safety: Static validation of adapter existence
 - Auto-discovery: New adapters automatically register
 - Zero configuration: No need to maintain configuration files
 
@@ -206,45 +229,29 @@ Input files
 ### 5. Adapter Configuration Typing
 
 **Decision**: the abstract base class is generic in the configuration it reads —
-`DatingMethod[ConfigT]` — and each adapter pins that parameter to its own config
-dataclass (`TreePLMethod(DatingMethod[TreePLConfig])`, `MCMCTreeMethod(DatingMethod[MCMCTreeConfig])`, …).
+`DatingMethod[ConfigT]`. Each adapter pins `ConfigT` to its own config dataclass
+(`TreePLMethod(DatingMethod[TreePLConfig])`, `MCMCTreeMethod(DatingMethod[MCMCTreeConfig])`, …).
 
-**Problem it solves**: adapters historically accepted *either* a whole `ToolConfig`
-or a single method's sub-config (e.g. `TreePLConfig`). They distinguished the two at
-runtime with `hasattr(config, "treepl")`, then assigned the sub-config to
-`self.config`. The base class declared `config: ToolConfig`, so every
-`self.config.treepl_bin` / `self.config.numsites` access was, to a static reader,
-an attribute that `ToolConfig` does not have — 223 `attr-defined` errors, and no way
-to tell a real typo apart from the duck typing.
-
-**Why the two-form entry point was kept**: both forms are used heavily by the test
-suite (`MCMCTreeMethod(MCMCTreeConfig(), …)` and `WLogDateMethod(ToolConfig(), …)`),
-so collapsing the entry to `ToolConfig` only would have meant rewriting those call
-sites and their assertions. Instead each adapter normalises at the door:
+**Constructor contract**: an adapter accepts either a complete `ToolConfig` or its
+own method-specific configuration object. It normalises this input before calling
+`super().__init__`, so `self.config` has the precise adapter-specific type and
+`self.common_config` is a non-optional `CommonConfig`:
 
 ```python
-if isinstance(config, ToolConfig):      # equivalent to the old hasattr test:
-    method_config = config.treepl       # ToolConfig always has .treepl,
-                                        # TreePLConfig never does
+if isinstance(config, ToolConfig):
+    method_config = config.treepl
 else:
     method_config = config
 super().__init__(method_config, output_dir, software_paths, common_config=common)
 ```
 
-`self.config` is therefore exactly `TreePLConfig` for every reader, and no
-`self.config: Any` escape hatch was used. `DatingMethod.__init__` also accepts
-`common_config` and normalises it to a non-`Optional` `CommonConfig`, which is what
-the fifteen `self.common_config.nthreads / .timeout / .seed` accesses needed.
+This keeps adapter configuration access statically typed, so misspelled engine
+parameters are reported by type checkers instead of being silently ignored.
 
-**Related shared type**: `InputFileInfo = Union[Path, int, float]` — the
-`prepare_inputs()` "input files" dictionary legitimately holds both file paths and
-per-run statistics (site count, wall time, log-likelihood). `DatingMethod.cleanup()`
-skips the non-path entries; before this was typed it called `Path(value)` on them,
-and `Path(1000)` raises `TypeError`, which is not in `cleanup()`'s `except` clause.
-
-**Rejected alternative**: `self.config: Any = config`. It silences the same 223
-errors but deletes every check on adapter configuration access, which is exactly
-the surface where a misspelled engine parameter goes silently missing.
+**Shared input map**: `InputFileInfo = Union[Path, int, float]` describes entries
+returned by `prepare_inputs()`: entries may be file paths or per-run numeric
+statistics (site count, wall time, log-likelihood). `DatingMethod.cleanup()` checks
+the entry type and skips non-path values.
 
 ## Extension Guide
 
@@ -253,7 +260,7 @@ the surface where a misspelled engine parameter goes silently missing.
 1. Create a new adapter class in `phylodater/adapters/`
 2. Inherit from `DatingMethod` abstract base class
 3. Implement all abstract methods
-4. Register the class — the recommended form is the decorator (review item E-7):
+4. Register the class with the decorator:
 
    ```python
    @DatingMethodRegistry.register("method_name")
@@ -262,10 +269,8 @@ the surface where a misspelled engine parameter goes silently missing.
    ```
 
    The explicit two-argument call `DatingMethodRegistry.register("method_name",
-   YourClass)` remains supported and is byte-for-byte the historical behaviour;
-   both forms lowercase the key and return the class unchanged, so the class
-   name in the module stays a usable class object. All seven shipped adapters
-   now use the decorator form.
+   YourClass)` is also supported. Both forms lowercase the key and return the
+   class unchanged, so the class name in the module remains a usable class object.
 5. Add unit tests
 
 ### Adding a New Constraint Type

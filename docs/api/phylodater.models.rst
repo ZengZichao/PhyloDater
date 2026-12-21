@@ -4,18 +4,20 @@ phylodater.models package
 Submodules
 ----------
 
-phylodater.models.constraints module
+phylodater.models.calibration module
 ------------------------------------
 
-.. automodule:: phylodater.models.constraints
+.. automodule::
+   phylodater.models.calibration
    :members:
    :undoc-members:
    :show-inheritance:
 
-phylodater.models.calibration module
+phylodater.models.constraints module
 ------------------------------------
 
-.. automodule:: phylodater.models.calibration
+.. automodule::
+   phylodater.models.constraints
    :members:
    :undoc-members:
    :show-inheritance:
@@ -23,7 +25,8 @@ phylodater.models.calibration module
 phylodater.models.results module
 --------------------------------
 
-.. automodule:: phylodater.models.results
+.. automodule::
+   phylodater.models.results
    :members:
    :undoc-members:
    :show-inheritance:
@@ -31,7 +34,8 @@ phylodater.models.results module
 phylodater.models.tree module
 -----------------------------
 
-.. automodule:: phylodater.models.tree
+.. automodule::
+   phylodater.models.tree
    :members:
    :undoc-members:
    :show-inheritance:
@@ -39,7 +43,8 @@ phylodater.models.tree module
 Module contents
 ---------------
 
-.. automodule:: phylodater.models
+.. automodule::
+   phylodater.models
    :members:
    :undoc-members:
    :show-inheritance:

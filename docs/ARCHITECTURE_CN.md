@@ -69,6 +69,7 @@ PhyloDater 采用分层架构设计，遵循关注点分离原则：
 **主要组件**：
 - `method_interface.py`：定年方法抽象接口和注册表
 - `pipeline.py`：工作流引擎（顺序和并行）
+- `batch_processor.py`：多样本批量处理调度
 - `comparison_reporter.py`：比较报告生成
 - `exceptions.py`：异常层次结构
 
@@ -121,10 +122,32 @@ PhyloDater 采用分层架构设计，遵循关注点分离原则：
 - `checkpoint.py`：检查点管理（MCMCTree 支持）
 - `auto_naming.py`：输出文件自动命名
 - `alignment_metadata.py`：比对文件元数据提取
+- `container.py`：容器与 HPC 环境检测及路径处理
+- `plugins.py`：插件发现与加载
+- `runtime_metadata.py`：机器可读运行元数据与溯源记录
+- `safe_io.py`：路径安全的文件写出辅助
+- `self_test.py`：环境自检实现
+- `signal_handler.py`：信号处理与优雅退出
+- `software_dependencies.py`：外部软件可用性与版本检查
 
 **设计原则**：
 - **依赖倒置**：上层依赖抽象接口，不依赖具体实现
 - **横切关注点**：日志、配置等功能集中管理
+
+### 7. Visualization Layer（可视化层）
+
+**职责**：基于结果模型生成带定年信息的系统发育树图与地质年代表图
+
+**主要组件**：
+- `tree_plot.py`：节点坐标计算与定年树绘制
+- `dating_figure.py`：`DatingFigure` 主类与图形组装
+- `geo_plot.py`：地质年代表绘制
+- `backends.py`：绘图后端抽象（默认 `matplotlib`，预留 `plotly` 后端接口）
+- `data/`：随包发布的地质年代表
+
+**设计原则**：
+- **与执行解耦**：可视化仅消费结果与树模型，不导入 CLI 或流水线层
+- **后端抽象**：绘图操作经由后端类分发，便于独立扩展新的渲染器
 
 ## 数据流
 
@@ -172,7 +195,7 @@ PhyloDater 采用分层架构设计，遵循关注点分离原则：
 **决策**：使用 dataclass 实现年龄约束类型层次结构
 
 **理由**：
-- 类型安全：编译时检查
+- 类型安全：静态检查
 - 不可变性：避免意外修改
 - 自文档化：代码即文档
 
@@ -181,7 +204,7 @@ PhyloDater 采用分层架构设计，遵循关注点分离原则：
 **决策**：使用类级别的注册表，而非配置文件
 
 **理由**：
-- 类型安全：编译时验证适配器存在
+- 类型安全：静态验证适配器存在
 - 自动发现：新适配器自动注册
 - 零配置：无需维护配置文件
 
@@ -205,41 +228,28 @@ PhyloDater 采用分层架构设计，遵循关注点分离原则：
 
 ### 5. 适配器配置的类型化
 
-**决策**：抽象基类按"它实际读取的那份配置"参数化 —— `DatingMethod[ConfigT]`，
-每个适配器把该参数钉到自己的配置 dataclass 上
-（`TreePLMethod(DatingMethod[TreePLConfig])`、`MCMCTreeMethod(DatingMethod[MCMCTreeConfig])` …）。
+**决策**：抽象基类按"它实际读取的那份配置"参数化——`DatingMethod[ConfigT]`。
+每个适配器把 `ConfigT` 绑定到自己的配置 dataclass
+（`TreePLMethod(DatingMethod[TreePLConfig])`、`MCMCTreeMethod(DatingMethod[MCMCTreeConfig])` 等）。
 
-**它解决的问题**：适配器历史上同时接受**整个** `ToolConfig` **或**单个方法的子配置
-（如 `TreePLConfig`），用 `hasattr(config, "treepl")` 在运行期区分两者，再把子配置
-赋给 `self.config`。基类却把 `config` 声明为 `ToolConfig`，于是每一个
-`self.config.treepl_bin` / `self.config.numsites` 在静态视角下都是"`ToolConfig`
-没有这个属性"—— 223 条 `attr-defined`，而且无法把真正的拼写错误从这层鸭子类型里分出来。
-
-**为什么保留双形态入口**：测试套件里两种形态都被大量使用
-（`MCMCTreeMethod(MCMCTreeConfig(), …)` 与 `WLogDateMethod(ToolConfig(), …)`），
-若把入口收敛成"只收 `ToolConfig`"就得重写这些调用点及其断言。所以改成在门口归一：
+**构造契约**：适配器既接受完整的 `ToolConfig`，也接受该方法专属的配置对象；
+它在调用 `super().__init__` 前完成归一，使 `self.config` 具有精确的适配器配置类型，
+`self.common_config` 为非可选的 `CommonConfig`：
 
 ```python
-if isinstance(config, ToolConfig):      # 与原先的 hasattr 判定等价：
-    method_config = config.treepl       # ToolConfig 必有 .treepl，
-                                        # TreePLConfig 必无
+if isinstance(config, ToolConfig):
+    method_config = config.treepl
 else:
     method_config = config
 super().__init__(method_config, output_dir, software_paths, common_config=common)
 ```
 
-这样对任何读者来说 `self.config` 就是精确的 `TreePLConfig`，全程没有使用
-`self.config: Any` 这种逃生舱写法。`DatingMethod.__init__` 同时接收 `common_config` 并归一成
-非 `Optional` 的 `CommonConfig`，这是那十五处 `self.common_config.nthreads / .timeout
-/ .seed` 读取所需要的。
+这样对适配器配置的访问始终受静态类型检查保护，引擎参数拼写错误会被类型检查器发现，
+而不会静默失效。
 
-**相关的共享类型**：`InputFileInfo = Union[Path, int, float]` —— `prepare_inputs()`
-返回的"输入文件字典"确实同时装文件路径与每次运行的统计量（位点数、耗时、对数似然）。
-`DatingMethod.cleanup()` 会跳过非路径条目；在这件事被写进类型之前，它对它们执行
-`Path(value)`，而 `Path(1000)` 抛的是 `TypeError`，并不在 `cleanup()` 的 `except` 里。
-
-**被否决的替代方案**：`self.config: Any = config`。它同样能消掉那 223 条报错，
-但会把适配器配置访问上的全部检查删掉 —— 而那恰恰是"引擎参数拼错就静默失效"的现场。
+**共享输入字典类型**：`InputFileInfo = Union[Path, int, float]` 描述
+`prepare_inputs()` 返回的条目：既可能是文件路径，也可能是单次运行的数值统计
+（位点数、耗时、对数似然）。`DatingMethod.cleanup()` 会检查条目类型并跳过非路径值。
 
 ## 扩展指南
 
@@ -248,7 +258,7 @@ super().__init__(method_config, output_dir, software_paths, common_config=common
 1. 在 `phylodater/adapters/` 创建新的适配器类
 2. 继承 `DatingMethod` 抽象基类
 3. 实现所有抽象方法
-4. 注册这个类 —— 推荐写法是装饰器（审阅项 E-7）：
+4. 用装饰器注册这个类：
 
    ```python
    @DatingMethodRegistry.register("method_name")
@@ -257,9 +267,8 @@ super().__init__(method_config, output_dir, software_paths, common_config=common
    ```
 
    显式的两参数调用 `DatingMethodRegistry.register("method_name", YourClass)`
-   仍然可用，行为与历史逐字一致；两种形态都会把键统一转成小写，并原样返回被注册
-   的类，因此模块里的类名仍然是一个可用的类对象。仓库内置的七个适配器现已全部
-   改用装饰器形态。
+   同样受支持。两种形态都会把键统一转成小写，并原样返回被注册的类，因此模块里的
+   类名仍然是一个可用的类对象。
 5. 添加单元测试
 
 ### 添加新的约束类型

@@ -2,11 +2,10 @@
 
 # Testing Guide
 
-This document specifies **how PhyloDater is tested**, why each test is designed
-the way it is, and how to reproduce every result. It is part of the released
-package: the test
-data, the harness, the expectations and the measured results ship together so that
-a reviewer can re-run the validation without reconstructing it.
+This document specifies **how PhyloDater is tested**, why the tests are designed
+the way they are, and how to reproduce the validation. The test data, harness, and
+expected criteria ship with the package so that the validation can be re-run
+directly.
 
 Scope: functional validation of all seven supported dating methods, plus the
 unit / integration / security layers that protect them.
@@ -33,10 +32,10 @@ engine; none of the seven is tested only through a stub.
 
 ```
 tests/
-├── unit/          30 files - pure Python: models, constraints, config, services, adapters' logic
-├── functional/    12 files - CLI behaviour, validation, reports, security, visualisation
-├── integration/    4 files - multi-step pipelines, plotting, raw-engine smoke tests
-└── validation/    29 files - release-validation suite (real engines, end-to-end)
+├── unit/          pure Python: models, constraints, config, services, adapters' logic
+├── functional/    CLI behaviour, validation, reports, security, visualisation
+├── integration/   multi-step pipelines, plotting, raw-engine smoke tests
+└── validation/    release-validation suite (real engines, end-to-end)
     ├── unit/ adapters/ functional/ integration/ security/
     ├── fixtures/        static inputs (trees, alignments, calibrations, configs)
     ├── helpers.py       engine-availability probes + CLI runner
@@ -131,7 +130,7 @@ in this order:
 Gate values used by the shipped benchmark: **MAE ≤ 10 Ma** and **worst-node
 relative error ≤ 0.5**. They are deliberately loose enough to absorb statistical
 noise on a 3 kb alignment and tight enough to fail a method that silently
-mis-scales its output (the unit bug in check 8 below would, for example).
+mis-scales its output (a unit-conversion error, for example).
 
 How node ages are recovered from each engine's output — this matters because a
 wrong reading here would invalidate the whole benchmark:
@@ -157,11 +156,10 @@ wrong reading here would invalidate the whole benchmark:
 # 1. Environment (all seven engines) - see EXTERNAL_TOOLS.md
 conda activate phylodater
 
-# 2. Self-test of the Python layer (26 checks, no external engine needed)
+# 2. Self-test of the Python layer (no external engine needed)
 phylodater check
 
-# 3. Full automated suite (1 489 collected: 1 487 passed, 2 skipped; engine-dependent
-#    tests skip when missing)
+# 3. Full automated suite (engine-dependent tests skip when missing)
 python -m pytest tests -q
 
 # 4. Validation suite only (real engines, end-to-end)
@@ -177,9 +175,8 @@ to override one method's benchmark parameters (this is how the MD-Cat
 sensitivity check below was run), `--timeout` per method, `--seed` (default 42)
 forwarded to PhyloDater, `-m "not slow"` to deselect the engine-dependent tests.
 
-Runtime on the reference machine (48 physical cores): ≈ 2 min for the whole
-seven-method benchmark, of which treePL takes ≈ 1 min (cross-validation search)
-and MCMCTree ≈ 15 s with the reduced MCMC settings below.
+Runtime depends on CPU cores and installed engines; treePL (cross-validation
+search) and MCMCTree typically dominate the seven-method benchmark.
 
 The release gates are not only the test suite: `black --check`, `isort --check`,
 `ruff check`, `python scripts/check_docs.py` and `mypy phylodater` (0 errors, with
@@ -240,21 +237,7 @@ MCMCTree adapter compares the constraints it asked for with the ones actually
 present in `mcmctree.tree` and aborts instead of running a silently under-constrained
 analysis.
 
-## 9. Regression tests attached to fixed defects
-
-Each defect found by this test work is pinned by a test, so the fix cannot rot:
-
-| defect | symptom before the fix | pinned by |
-|--------|------------------------|-----------|
-| LSD2 substitution-model default was an amino-acid model (`LG+G`) for a nucleotide workflow | IQ-TREE 2 aborts with `ERROR: File not found LG`, the method never runs | `TestLSD2ModelResolution` (5 cases) |
-| MD-Cat `--CI` was passed as a comma-joined token | upstream `int("100,0.025,0.975")` raises `ValueError`; default CI made the method fail every run | `TestMDCatCliContract` |
-| MD-Cat CI defaulted to 100 bootstrap replicates | hours of implicit runtime | `TestMDCatConfig::test_ci_parameters` |
-| PAML version gate required an exact string (`4.10.8`) | bioconda's `paml` 4.10.10 — the documented install route — was refused outright | version-series compatibility tests in `tests/unit/adapters/test_mcmctree_method.py` |
-| `runtime_metadata.json` never recorded engine versions | shipped results had no engine provenance | adapter version recording + benchmark scorecard |
-| three tests asserted on the *process-wide* `sys.modules` | they failed only because of test order (a visualisation test imports ete3), not because of product behaviour | `module_imports_cleanly` fixture (subprocess probe) |
-| raw MCMCTree smoke test wrote `BDparas = 1 1 0.1` | PAML ≥ 4.10 aborts: "BDparas: expect flag for birth-death process prior" | fixed ctl string in `tests/integration/full_pipeline/test_all_dating_tools.py` |
-
-## 10. Known limitations (accepted, documented, not hidden)
+## 9. Known limitations
 
 * **Docker image covers 3 of 7 engines** (MCMCTree, LSD2, PATHd8). See
   [EXTERNAL_TOOLS.md](EXTERNAL_TOOLS.md) §7.

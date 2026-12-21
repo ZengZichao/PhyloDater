@@ -2,8 +2,8 @@
 
 # 发布验证测试套件
 
-本套件按评审者的方式验证 PhyloDater：真实调用各定年引擎端到端运行，并检查它们返回的
-数值，而不只是测试外围的 Python 管道。
+本套件端到端验证 PhyloDater：真实调用各定年引擎运行，并检查它们返回的数值，而不只是
+测试外围的 Python 管道。
 
 所有内容都被限制在本目录内：测试不会修改 `tests/validation/` 之外的文件（临时输出写入
 `tests/validation/_tmp/`，已被 git 忽略）。
@@ -30,7 +30,7 @@ tests/validation/
 | `tests/validation` | 发布验证：真实引擎、端到端 | 需要；引擎缺失时带原因跳过 |
 | `test-data/benchmark` + `scripts/run_reference_benchmark.py` | 对仿真真值的**精度**评分 | 需要 |
 
-本套件的实测结论记录在发布验证活动中——本目录内刻意不再保留第二份容易过期的结果文件。
+运行套件时会产生测试结果；本目录不单独保存容易过期的结果文件。
 
 ## 运行方式
 

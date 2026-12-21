@@ -1,6 +1,6 @@
 > **Language:** English (canonical) · [中文](README_CN.md)
 
-# examples
+# Examples
 
 Small, self-consistent inputs for the quick start (`QUICKSTART.md`,
 `tutorials/01_quickstart.ipynb`). Ten taxa, an 800 bp alignment, three
@@ -15,7 +15,7 @@ calibrations — small enough for a first run to finish in seconds with any engi
 | `benchmark/` | extra inputs used by `scripts/tier1_manual_comparison.py` and the constraint-degradation experiments |
 | `checksums.sha256` | SHA-256 of the files in this directory |
 
-## Provenance
+## How these files are generated
 
 The tree, alignment and calibrations are **generated, not hand-written**:
 
@@ -38,11 +38,11 @@ Two properties matter for a first run and are guaranteed by the generator:
   without any `fixage` point, and MD-Cat/wLogDate can only express point
   calibrations at all.
 
-## Verified
+## Example run
 
-All seven methods complete successfully on these inputs in the reference
-environment (see [docs/EXTERNAL_TOOLS.md](../docs/EXTERNAL_TOOLS.md) for the
-engines and their provenance):
+When the corresponding engines are installed, all seven methods can be run on
+these inputs (see [docs/EXTERNAL_TOOLS.md](../docs/EXTERNAL_TOOLS.md) for engine
+installation):
 
 ```bash
 for m in mcmctree lsd2 r8s treepl pathd8 wlogdate mdcat; do

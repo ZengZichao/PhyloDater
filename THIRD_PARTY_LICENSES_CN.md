@@ -58,21 +58,18 @@ PhyloDater 集成下列外部引擎。它们**不**随 PhyloDater 分发，必�
 | MD-Cat | GPL-3.0 | https://github.com/uym2/MD-Cat |
 
 这些外部工具的许可证只约束其自身的使用与分发，不影响 PhyloDater 源代码的许可证。
-各工具的获取途径，以及发布测试中实测的版本，见
+各工具的获取途径与参考基准使用的版本见
 [docs/EXTERNAL_TOOLS_CN.md](docs/EXTERNAL_TOOLS_CN.md)。
 
 ## 完整许可文本
 
-各第三方依赖的完整许可文本请见本项目的 `LICENSE` 文件，以及 `pyproject.toml`
-中的弃用说明。
+第三方 Python 依赖的完整许可文本请查阅各软件包的分发元数据；外部引擎的许可摘要
+见上文及 [docs/EXTERNAL_TOOLS_CN.md](docs/EXTERNAL_TOOLS_CN.md)。
 
 如果您发现任何许可方面的问题或不兼容，请在
 https://github.com/ZengZichao/phylodater/issues 提交 issue。
 
 ## PhyloDater 核心许可说明
-
-以下说明原先附于 `LICENSE` 文件末尾，为保证 `LICENSE` 与标准 MIT 文本完全一致
-（也便于 GitHub 的许可证识别）而迁移至此。说明内容本身未做任何修改。
 
 PhyloDater 依赖的第三方库各自按其开源许可分发。关键的许可兼容性说明：
 

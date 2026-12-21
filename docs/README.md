@@ -26,6 +26,7 @@ Every document in this repository exists in **two** versions:
 | [ARCHITECTURE.md](ARCHITECTURE.md) | package layout and module responsibilities |
 | [ERROR_CODES.md](ERROR_CODES.md) | exit codes and error classes with their meanings |
 | [CONDA_PACKAGING.md](CONDA_PACKAGING.md) | packaging PhyloDater (and its engines) for conda |
+| [../CITATION.md](../CITATION.md) | software citation, Zenodo DOIs, BibTeX, and engine citations |
 | [../CONTRIBUTING.md](../CONTRIBUTING.md) | development setup, code style, test and documentation requirements |
 | [../SECURITY.md](../SECURITY.md) | vulnerability reporting and scope |
 | [../THIRD_PARTY_LICENSES.md](../THIRD_PARTY_LICENSES.md) | dependency and engine licences |
@@ -37,6 +38,7 @@ Every document in this repository exists in **two** versions:
 | [`../test-data/benchmark/`](../test-data/benchmark/) | ground-truth accuracy benchmark (simulated tree/alignment, true node ages, calibrations, generator, archived results) |
 | [`../test-data/input/`](../test-data/input/) | valid / invalid / boundary scenario inputs for manual end-to-end checks |
 | [`../examples/`](../examples/) | small example inputs used by the quick start |
+| [`../tutorials/`](../tutorials/) | Jupyter quick-start notebooks in English and Chinese |
 | [`../tests/`](../tests/) | automated tests: `unit`, `functional`, `integration`, and the `validation` release suite |
 
 ## API reference (Sphinx)
@@ -49,8 +51,9 @@ sphinx-build -b html docs/api docs/api/_build
 ```
 
 Sources: `api/index.rst` (toctree), `api/conf.py` (configuration), one `.rst` per
-package module. Adding a module means adding its `phylodater.<module>.rst` and
-listing it in `api/index.rst`.
+package. Adding a module means adding it to the module list in its package
+`phylodater.<package>.rst` (new packages also need a toctree entry in
+`api/index.rst`).
 
 ## Contributing a document
 

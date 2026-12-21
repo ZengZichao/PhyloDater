@@ -1,6 +1,6 @@
 > **Language:** [English (canonical)](README.md) · 中文（本文档）
 
-# examples
+# 示例
 
 供快速入门（`QUICKSTART_CN.md`、`tutorials/01_quickstart_CN.ipynb`）使用的小型、自洽
 输入：10 个分类单元、800 bp 比对、3 个校准——足够小，任何引擎的首次运行都能在几秒内完成。
@@ -14,7 +14,7 @@
 | `benchmark/` | `scripts/tier1_manual_comparison.py` 与约束降级实验使用的额外输入 |
 | `checksums.sha256` | 本目录各文件的 SHA-256 |
 
-## 来源
+## 生成方式
 
 树、比对与校准都是**生成的，不是手写的**：
 
@@ -35,9 +35,9 @@ accession 风格。
 * **至少有一个校准是固定年龄**——没有任何 `fixage` 点时 PATHd8 会拒绝运行，而
   MD-Cat/wLogDate 本来就只能表达点校准。
 
-## 已验证
+## 示例运行
 
-在参考环境中，七个方法用这些输入都能成功完成（引擎及其来源见
+安装相应引擎后，七个方法都可以用这些输入运行（引擎安装方式见
 [docs/EXTERNAL_TOOLS_CN.md](../docs/EXTERNAL_TOOLS_CN.md)）：
 
 ```bash
