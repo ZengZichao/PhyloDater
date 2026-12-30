@@ -32,10 +32,10 @@ FROM python:3.10-slim as runtime
 
 LABEL maintainer="Zichao Zeng <zengzichao@sjtu.edu.cn>"
 LABEL description="PhyloDater: A multi-software parallel platform for phylogenetic molecular dating"
-LABEL version="0.1.0"
+LABEL version="0.1.2"
 LABEL org.opencontainers.image.title="PhyloDater"
 LABEL org.opencontainers.image.description="Multi-software parallel platform for phylogenetic molecular dating"
-LABEL org.opencontainers.image.version="0.1.0"
+LABEL org.opencontainers.image.version="0.1.2"
 LABEL org.opencontainers.image.licenses="MIT"
 
 # Install runtime dependencies

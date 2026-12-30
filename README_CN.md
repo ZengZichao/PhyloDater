@@ -6,10 +6,10 @@
 
 [![PyPI](https://img.shields.io/pypi/v/phylodater.svg)](https://pypi.org/project/phylodater/)
 [![Python Versions](https://img.shields.io/badge/python-3.9%E2%80%933.14-blue.svg)](https://pypi.org/project/phylodater/)
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25475128.svg)](https://doi.org/10.5281/zenodo.25475128)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23066788.svg)](https://doi.org/10.5281/zenodo.23066788)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-> **版本**：0.1.1 | **许可证**：MIT License
+> **版本**：0.1.2 | **许可证**：MIT License
 
 [English](README.md)
 
@@ -687,15 +687,15 @@ software:
 
 ## 版本管理
 
-- 版本号遵循语义化版本 `MAJOR.MINOR.PATCH`；发布版本静态锁定为 `0.1.1`（写于 `pyproject.toml` 与 `phylodater/_version.py`）——包内不再内置由 Git 派生的 `.dev`/哈希等版本迭代串
+- 版本号遵循语义化版本 `MAJOR.MINOR.PATCH`；发布版本静态锁定为 `0.1.2`（写于 `pyproject.toml` 与 `phylodater/_version.py`）——包内不再内置由 Git 派生的 `.dev`/哈希等版本迭代串
 - 在 Git 工作区内，`--version` 会额外报告当前短提交哈希，用于技术支持
 - CI 会运行 `phylodater check` 与自动化测试套件
 
 `--version` 输出示例：
 ```
-PhyloDater 0.1.1
+PhyloDater 0.1.2
 License: MIT License
-Updated: 2026-09-17
+Updated: 2026-12-31
 git: abc1234
 deps: BioPython=1.87, ETE3=3.1.3, DendroPy=5.0.8, NumPy=2.4.6
 ```
@@ -839,7 +839,7 @@ python scripts/run_reference_benchmark.py   # 七个引擎对真值评分
 
 如果你在研究中使用了 PhyloDater，请引用：
 
-> Zeng, Zichao, & Wang, Yinzhao. (2026). PhyloDater: a unified platform integrating multiple methods for phylogenetic molecular dating. GitHub repository. https://github.com/ZengZichao/PhyloDater (ORCID: 0000-0001-6553-970X; 0000-0001-8715-1386) · DOI: [10.5281/zenodo.25475128](https://doi.org/10.5281/zenodo.25475128)
+> Zeng, Zichao, & Wang, Yinzhao. (2026). PhyloDater: a unified platform integrating multiple methods for phylogenetic molecular dating. GitHub repository. https://github.com/ZengZichao/PhyloDater (ORCID: 0000-0001-6553-970X; 0000-0001-8715-1386) · DOI: [10.5281/zenodo.23066788](https://doi.org/10.5281/zenodo.23066788)
 
 BibTeX 格式：
 ```bibtex
@@ -848,8 +848,8 @@ BibTeX 格式：
   title = {PhyloDater: a unified platform integrating multiple methods for phylogenetic molecular dating},
   year = {2026},
   url = {https://github.com/ZengZichao/PhyloDater},
-  doi = {10.5281/zenodo.25475128},
-  version = {0.1.1},
+  doi = {10.5281/zenodo.23066788},
+  version = {0.1.2},
   note = {ORCID: 0000-0001-6553-970X (Z. Zeng); 0000-0001-8715-1386 (Y. Wang)}
 }
 ```

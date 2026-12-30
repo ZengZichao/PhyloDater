@@ -13,7 +13,7 @@ Create `recipes/phylodater/meta.yaml`:
 ```yaml
 package:
   name: phylodater
-  version: "0.1.1"
+  version: "0.1.2"
 
 source:
   path: ..

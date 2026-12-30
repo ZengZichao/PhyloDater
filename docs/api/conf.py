@@ -3,7 +3,7 @@
 project = 'PhyloDater'
 copyright = '2026, Zichao Zeng'
 author = 'Zichao Zeng'
-release = '0.1.1'
+release = '0.1.2'
 
 extensions = [
     'sphinx.ext.autodoc',

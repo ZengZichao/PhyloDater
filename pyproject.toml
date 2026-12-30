@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "phylodater"
-version = "0.1.1"
+version = "0.1.2"
 description = "PhyloDater: A multi-software parallel platform for phylogenetic molecular dating"
 readme = "README.md"
 license = "MIT"

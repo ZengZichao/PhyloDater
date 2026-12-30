@@ -6,12 +6,12 @@
 
 [![PyPI](https://img.shields.io/pypi/v/phylodater.svg)](https://pypi.org/project/phylodater/)
 [![Python Versions](https://img.shields.io/badge/python-3.9%E2%80%933.14-blue.svg)](https://pypi.org/project/phylodater/)
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25475128.svg)](https://doi.org/10.5281/zenodo.25475128)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23066788.svg)](https://doi.org/10.5281/zenodo.23066788)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![CI](https://github.com/ZengZichao/PhyloDater/actions/workflows/ci.yml/badge.svg)](https://github.com/ZengZichao/PhyloDater/actions/workflows/ci.yml)
 [![ORCID](https://img.shields.io/badge/ORCID-0000--0001--6553--970X-a6ce39?logo=orcid&logoColor=white)](https://orcid.org/0000-0001-6553-970X)
 
-> **Version**: 0.1.1 | **License**: MIT License
+> **Version**: 0.1.2 | **License**: MIT License
 
 [中文文档](README_CN.md)
 
@@ -704,15 +704,15 @@ Press `Ctrl+C` for graceful termination:
 
 ## Version Management
 
-- Version follows semantic versioning `MAJOR.MINOR.PATCH`; the release version is pinned statically to `0.1.1` (in `pyproject.toml` and `phylodater/_version.py`) — no Git-derived `.dev`/hash iteration strings are baked into the package
+- Version follows semantic versioning `MAJOR.MINOR.PATCH`; the release version is pinned statically to `0.1.2` (in `pyproject.toml` and `phylodater/_version.py`) — no Git-derived `.dev`/hash iteration strings are baked into the package
 - Inside a Git checkout, `--version` additionally reports the current short commit hash for support purposes
 - CI runs `phylodater check` and the automated test suite
 
 `--version` output example:
 ```
-PhyloDater 0.1.1
+PhyloDater 0.1.2
 License: MIT License
-Updated: 2026-09-17
+Updated: 2026-12-31
 git: abc1234
 deps: BioPython=1.87, ETE3=3.1.3, DendroPy=5.0.8, NumPy=2.4.6
 ```
@@ -858,7 +858,7 @@ This project is licensed under the MIT License - see [LICENSE](LICENSE) file.
 
 If you use PhyloDater in your research, please cite:
 
-> Zeng, Zichao, & Wang, Yinzhao. (2026). PhyloDater: a unified platform integrating multiple methods for phylogenetic molecular dating. GitHub repository. https://github.com/ZengZichao/PhyloDater (ORCID: 0000-0001-6553-970X; 0000-0001-8715-1386) · DOI: [10.5281/zenodo.25475128](https://doi.org/10.5281/zenodo.25475128)
+> Zeng, Zichao, & Wang, Yinzhao. (2026). PhyloDater: a unified platform integrating multiple methods for phylogenetic molecular dating. GitHub repository. https://github.com/ZengZichao/PhyloDater (ORCID: 0000-0001-6553-970X; 0000-0001-8715-1386) · DOI: [10.5281/zenodo.23066788](https://doi.org/10.5281/zenodo.23066788)
 
 BibTeX format:
 ```bibtex
@@ -867,8 +867,8 @@ BibTeX format:
   title = {PhyloDater: a unified platform integrating multiple methods for phylogenetic molecular dating},
   year = {2026},
   url = {https://github.com/ZengZichao/PhyloDater},
-  doi = {10.5281/zenodo.25475128},
-  version = {0.1.1},
+  doi = {10.5281/zenodo.23066788},
+  version = {0.1.2},
   note = {ORCID: 0000-0001-6553-970X (Z. Zeng); 0000-0001-8715-1386 (Y. Wang)}
 }
 ```
