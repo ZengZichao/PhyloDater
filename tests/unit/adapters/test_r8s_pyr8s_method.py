@@ -16,7 +16,7 @@ from unittest.mock import Mock, patch
 import pytest
 
 from phylodater.adapters.r8s_pyr8s_method import R8sPyr8sMethod
-from phylodater.core.exceptions import SemanticDegradationWarning
+from phylodater.core.exceptions import ExecutionError, SemanticDegradationWarning
 from phylodater.infrastructure.configuration import CommonConfig, R8sConfig
 from phylodater.models import (
     CalibrationPoint,
@@ -268,7 +268,7 @@ class TestR8sOriginalSubprocessGrammar:
         method._input_files = {"nexus": nex}
         captured = {}
 
-        def fake_run(cmd):
+        def fake_run(cmd, **kwargs):
             captured["cmd"] = list(cmd)
             result = Mock()
             result.returncode = 0
@@ -621,3 +621,171 @@ class TestPyr8sAdvisoryRanges:
             ]
         )
         assert method._warnings == []
+
+
+class TestOriginalR8s181Compatibility:
+    """原版 r8s 1.81 适配回归：退出码恒 1、仅支持 LF/PL+TN、输出格式变化。"""
+
+    @pytest.fixture
+    def temp_dir(self):
+        temp_path = Path(tempfile.mkdtemp(prefix="r8s_181_test_"))
+        yield temp_path
+        shutil.rmtree(temp_path, ignore_errors=True)
+
+    def test_normalize_falls_back_removed_method_and_algorithm(self, temp_dir):
+        method = R8sPyr8sMethod(
+            R8sConfig(method="NPRS", algorithm="POWELL"),
+            temp_dir,
+            common_config=CommonConfig(),
+        )
+        method._is_pyr8s = False
+        method._normalize_original_r8s_settings()
+        assert method.config.method == "PL"
+        assert method.config.algorithm == "TN"
+
+    def test_normalize_keeps_supported_settings(self, temp_dir):
+        method = R8sPyr8sMethod(
+            R8sConfig(method="LF", algorithm="TN"),
+            temp_dir,
+            common_config=CommonConfig(),
+        )
+        method._is_pyr8s = False
+        method._normalize_original_r8s_settings()
+        assert method.config.method == "LF"
+        assert method.config.algorithm == "TN"
+
+    def test_probe_version_is_non_interactive_and_accepts_rc1(self, temp_dir):
+        method = R8sPyr8sMethod(
+            R8sConfig(method="PL"), temp_dir, common_config=CommonConfig()
+        )
+        runner = Mock()
+        result = Mock()
+        result.returncode = 1
+        result.stdout = "r8s version 1.81 (Dec 24 2026)\n"
+        result.stderr = ""
+        runner.run.return_value = result
+
+        version = method._probe_r8s_version(runner, "/opt/r8s/bin/r8s")
+
+        assert version == "r8s version 1.81 (Dec 24 2026)"
+        runner.run.assert_called_once_with(
+            ["/opt/r8s/bin/r8s", "-v", "-b"], expected_returncodes={0, 1}
+        )
+        runner.get_version.assert_not_called()
+
+    def test_execute_accepts_rc1_on_success_and_rejects_fatal(self, temp_dir):
+        method = R8sPyr8sMethod(
+            R8sConfig(method="PL"), temp_dir, common_config=CommonConfig()
+        )
+        nex = method.work_dir / "r8s_input.nex"
+        nex.write_text("#NEXUS\n")
+        method._input_files = {"nexus": nex}
+
+        ok = Mock(returncode=1, stdout="some successful r8s output\n", stderr="")
+        with patch("phylodater.adapters.r8s_pyr8s_method.ProcessRunner") as PR:
+            PR.return_value.run.return_value = ok
+            assert method._execute_with_subprocess() is True
+        assert (
+            (method.work_dir / "r8s_output.txt")
+            .read_text()
+            .startswith("some successful")
+        )
+
+        fatal = Mock(
+            returncode=1,
+            stdout="!FATAL ERROR! Only method=LF or PL currently allowed\n",
+            stderr="",
+        )
+        with patch("phylodater.adapters.r8s_pyr8s_method.ProcessRunner") as PR:
+            PR.return_value.run.return_value = fatal
+            with pytest.raises(ExecutionError, match="FATAL ERROR"):
+                method._execute_with_subprocess()
+
+    def test_parse_showage_handles_181_marker_format(self, temp_dir):
+        method = R8sPyr8sMethod(
+            R8sConfig(method="PL"), temp_dir, common_config=CommonConfig()
+        )
+        method._calibrations = [
+            CalibrationPoint(
+                name="Homininae",
+                mrca_leaf_pair=("Human", "Gorilla"),
+                age_constraint=FixedAgeConstraint(9.0),
+            )
+        ]
+        ages = method._parse_showage_named_ages(
+            "Ages of internal named nodes only:\n"
+            " [**]  Homininae\t  9.00\n"
+            " [**]  OtherNode\t 20.00\n"
+        )
+        assert set(ages) == {"Homininae"}
+        assert ages["Homininae"].mean_age == 9.0
+
+    def test_explicit_binary_is_preferred_over_importable_pyr8s(self, temp_dir):
+        """Explicit r8s_bin must win even when pyr8s is installed."""
+        method = R8sPyr8sMethod(
+            R8sConfig(method="PL", r8s_bin="/opt/r8s/bin/r8s"),
+            temp_dir,
+            common_config=CommonConfig(),
+        )
+        ok = Mock(returncode=1, stdout="r8s version 1.81 (Dec 24 2026)\n", stderr="")
+        with (
+            patch("phylodater.adapters.r8s_pyr8s_method.ProcessRunner") as PR,
+            patch("importlib.util.find_spec", return_value=object()),
+        ):
+            runner = PR.return_value
+            runner.check_executable.side_effect = lambda exe: exe == "/opt/r8s/bin/r8s"
+            runner.run.return_value = ok
+            assert method.validate_environment() is True
+        assert method._is_pyr8s is False
+        assert method.config.method == "PL"
+        assert "1.81" in (method.software_version or "")
+
+    def test_root_representatives_straddle_root_without_ete3(self, temp_dir):
+        method = R8sPyr8sMethod(
+            R8sConfig(method="PL"), temp_dir, common_config=CommonConfig()
+        )
+        tree = PhylogeneticTree(
+            "((((Human:0.1,Chimp:0.1):0.1,Gorilla:0.1):0.1,Lemur:0.1):0.1,Dog:0.1);"
+        )
+        name_map = {name: name for name in tree.tip_names}
+        first, second = method._get_root_representative_leaves(tree, name_map)
+        assert {first, second} == {"Human", "Dog"}
+
+    def test_restore_leaf_names_keeps_rooted_topology(self, temp_dir):
+        from dendropy import Tree as _DendropyTree
+
+        method = R8sPyr8sMethod(
+            R8sConfig(method="PL"), temp_dir, common_config=CommonConfig()
+        )
+        method._tip_name_map = {
+            "Human-one": "Human_one",
+            "Chimp-two": "Chimp_two",
+            "Dog-three": "Dog_three",
+        }
+        method._calibrations = [
+            CalibrationPoint(
+                name="Primate",
+                mrca_leaf_pair=("Human-one", "Chimp-two"),
+                age_constraint=FixedAgeConstraint(6.0),
+            ),
+            CalibrationPoint(
+                name="Root",
+                is_root_node=True,
+                age_constraint=FixedAgeConstraint(9.0),
+            ),
+        ]
+        restored = method._restore_leaf_names(
+            "((Human_one:6,Chimp_two:6)Primate:3,Dog_three:9)Root;"
+        )
+        assert "Human-one" in restored
+        assert "Chimp-two" in restored
+        assert "Dog-three" in restored
+
+        chronogram = _DendropyTree.get(
+            data=restored, schema="newick", preserve_underscores=True
+        )
+        chronogram.is_rooted = True
+        ages = method._extract_ages_from_chronogram(chronogram)
+        # 若 dendropy 按无根树隐式重定根，Root 会被算成 6+9=15
+        assert ages["Root"].mean_age == 9.0
+        assert ages["Primate"].mean_age == 6.0

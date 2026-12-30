@@ -41,8 +41,8 @@ PhyloDater is a unified platform for phylogenetic molecular dating that integrat
 | Method | Description | `--method-args` Parameters |
 |--------|-------------|---------------------------|
 | **MCMCTree** | Bayesian dating from PAML package | `clock`, `num_runs`, `burnin`, `nsample`, `sampfreq`, `skip_rate_estimation`, `paml_version`, `paml_path`, `mcmctree_bin` |
-| **LSD2** | Fast dating in IQ-TREE2 | `model`, `iqtree_bin`, `clock_sd`, `date_options`, `date_outlier` |
-| **r8s** | Classic molecular clock tool | `method`, `smoothing`, `algorithm` |
+| **LSD2** | Fast dating with standalone LSD2 or IQ-TREE2 `--date` | `backend`, `lsd2_bin`, `lsd2_options`, `sequence_length`, `model`, `iqtree_bin`, `clock_sd`, `date_options`, `date_outlier` |
+| **r8s** | Classic molecular clock tool | `method`, `smoothing`, `algorithm`, `r8s_bin` |
 | **treePL** | Penalized likelihood dating | `initial_smooth`, `cvstart`, `cvstop`, `cviter`, `cvmultstep` |
 | **PATHd8** | Molecular clock calibration | (no extra parameters) |
 | **wLogDate** | Log-date dating | `backward_time`, `num_replicates`, `root_time`, `leaf_time`, `sequence_length`, `max_iter`, `pseudocount`, `zero_branch_len` |
@@ -79,18 +79,23 @@ Calibration (.yaml)┘                                                 Deep Vali
 | | `paml_version` | `4.10.8` | Expected PAML **release series**; a detected 4.10.x passes, a 4.8 binary does not |
 | | `paml_path` | - | PAML installation directory (recommended); uses `<paml_path>/bin/mcmctree` and isolates matching `baseml`/`codeml` |
 | | `mcmctree_bin` | `mcmctree` | MCMCTree executable path or command name |
-| r8s | `method` | `NPRS` | Algorithm: `NPRS` (default, works with both backends) / `PL` / `LF` (native `r8s` binary only) |
+| r8s | `method` | `NPRS` | Algorithm: `NPRS` (default, works with both backends) / `PL` / `LF` (native `r8s` binary only). Native r8s 1.81 supports only `PL`/`LF`; other values automatically fall back to `PL` with a warning |
 | | `smoothing` | `None` | Smoothing parameter (None = not written to NEXUS) |
-| | `algorithm` | `TN` | Tree search algorithm |
+| | `algorithm` | `TN` | Tree search algorithm. Native r8s 1.81 supports only `TN`; other values automatically fall back to `TN` with a warning |
 | | `r8s_bin` | `r8s` | Executable name/path for r8s or pyr8s |
 | treePL | `initial_smooth` | `100.0` | Initial smoothing parameter |
 | | `cvstart` | `1000.0` | Cross-validation start value |
 | | `cvstop` | `0.1` | Cross-validation stop value |
 | | `cviter` | `10` | CV iteration count |
 | | `cvmultstep` | `0.1` | CV multiplier step |
-| LSD2 | `model` | _auto_ | Substitution model; resolved from the alignment type when unset (`GTR+G` for nucleotides, `LG+G` for proteins). Set explicitly to override, e.g. `HKY+G` |
-| | `clock_sd` | `0.2` | Clock rate standard deviation |
-| | `date_options` | `None` | Extra IQ-TREE arguments, passed through verbatim — the only channel that actually reaches the command line |
+| LSD2 | `backend` | `auto` | Backend selection: `auto` (prefer standalone `lsd2`, fall back to IQ-TREE2 `--date`), `lsd2` (force standalone LSD2), `iqtree` (force IQ-TREE2) |
+| | `lsd2_bin` | `lsd2` | Standalone LSD2 executable path or command name |
+| | `lsd2_options` | `None` | Extra arguments passed through verbatim to standalone LSD2 (shell-style tokenized) |
+| | `sequence_length` | `None` | Sequence length for `lsd2 -s`; `None` reads it from the alignment, or uses `1000` with a warning when no alignment is given |
+| | `model` | _auto_ | Substitution model (IQ-TREE2 backend only); resolved from the alignment type when unset (`GTR+G` for nucleotides, `LG+G` for proteins). Set explicitly to override, e.g. `HKY+G` |
+| | `clock_sd` | `0.2` | Clock rate standard deviation (IQ-TREE2 backend only; passed as `--clock-sd`) |
+| | `date_outlier` | `None` | Outlier Z-score cutoff (IQ-TREE2 backend only; passed as `--date-outlier`; upstream may reject it together with interval constraints) |
+| | `date_options` | `None` | Extra IQ-TREE arguments (IQ-TREE2 backend only), passed through verbatim |
 | MD-Cat | `ncat` | `50` | Number of rate categories |
 | | `nrep` | `100` | Random initialization count |
 | | `max_iter` | `100` | Maximum EM iterations |
@@ -137,11 +142,30 @@ is required.
 Per-engine versions, checksums, and exact build commands:
 [docs/EXTERNAL_TOOLS.md](docs/EXTERNAL_TOOLS.md).
 
-> **Note on r8s vs pyr8s**: if the Python package `pyr8s` is importable, PhyloDater
-> uses its native API. `pyr8s` implements **NPRS only**, so a configured
+> **Note on r8s vs pyr8s**: an explicitly configured `r8s_bin` (CLI, YAML, or
+> `software_paths.r8s_bin` pointing to an executable) takes precedence and runs the
+> original binary. Otherwise, if the Python package `pyr8s` is importable,
+> PhyloDater uses its native API. `pyr8s` implements **NPRS only**, so a configured
 > `method: PL` is ignored with a warning, and `CONSTRAIN`-style ranges are advisory
-> rather than enforced. Without `pyr8s`, PhyloDater falls back to the command-line
-> `r8s` binary given by `r8s_bin`.
+> rather than enforced. Without an explicit binary or `pyr8s`, PhyloDater falls back
+> to the `r8s` binary on PATH. The original r8s 1.81 binary accepts only
+> `method=PL|LF` and `algorithm=TN`; unsupported configured values are automatically
+> normalized to `PL`/`TN` with a warning. PhyloDater also tolerates r8s 1.81's
+> non-zero exit code on success and detects real failures via `!FATAL ERROR!` in the
+> output. Long/special-character tip names are sanitized for r8s and restored in the
+> dated tree.
+>
+> **LSD2 backends**: `backend: auto` (default) prefers a standalone `lsd2` binary
+> (`lsd2_bin`, e.g. `/path/to/lsd2/bin/lsd2_unix`; a `lsd2_unix`-only install is also
+> detected) and falls back to IQ-TREE2 `--date` (`iqtree` is also tried when
+> `iqtree2` is absent). Use `backend: iqtree` to keep the IQ-TREE2 workflow or
+> `backend: lsd2` to require standalone LSD2. Standalone LSD2 writes the dated tree
+> to `<prefix>.date.nexus`; PhyloDater parses that file (and its `[&date=...]`
+> annotations), not the branch-length-only `.nwk` output. Root-only calibrations are
+> supported; quoted/whitespace-bearing tip names are sanitized and restored; unrooted
+> trees get `-r a` automatically. IQ-TREE 3.0.x accepts `--date` but silently skips
+> dating; PhyloDater detects the missing time tree and reports an actionable error
+> (upgrade IQ-TREE or use standalone LSD2).
 
 ### Using Conda
 
@@ -611,8 +635,9 @@ software_paths:
   # To pin a specific version (e.g. when PATH contains a same-named binary):
   # mcmctree_bin: /opt/paml-4.10.8/bin/mcmctree
   iqtree_bin: /path/to/iqtree2
+  lsd2_bin: /path/to/lsd2/bin/lsd2_unix
   r8s_bin: /path/to/r8s
-  treepl_bin: /path/to/treepl
+  treepl_bin: /path/to/treePL
   pathd8_bin: /path/to/PATHd8
 
 software:
@@ -627,14 +652,17 @@ software:
     nsample: 50000
 
   r8s:
-    method: pl
+    method: PL        # original r8s 1.81 supports PL/LF + TN
     smoothing: 1000
 
   treepl:
     initial_smooth: 100
 
   lsd2:
-    model: GTR+G   # nucleotide model; use LG+G for protein alignments
+    backend: lsd2     # auto / lsd2 / iqtree
+    lsd2_bin: /path/to/lsd2/bin/lsd2_unix
+    sequence_length: 800
+    # model: GTR+G    # IQ-TREE2 backend only; use LG+G for protein alignments
 ```
 
 Configuration priority: defaults < YAML file < command-line arguments. Values are type-checked and validated against each method's schema.

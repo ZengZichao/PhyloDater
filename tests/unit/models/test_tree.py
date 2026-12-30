@@ -196,6 +196,23 @@ class TestCalibrationAnnotations:
         assert "B(0.000099, 0.000101, 0.005, 0.005)" in annotated.newick
         assert "B(0.0000, 0.0000" not in annotated.newick
 
+    def test_with_renamed_leaves_preserves_paml48_header(self, simple_tree):
+        """Rename after PAML 4.8 annotation must keep the leading "n 1" header."""
+        cal = CalibrationPoint(
+            name="Primates",
+            mrca_leaf_pair=("human", "chimp"),
+            age_constraint=FixedAgeConstraint(fixed_age=70.0),
+        )
+        annotated = simple_tree.with_paml48_calibration_annotations([cal])
+        renamed = annotated.with_renamed_leaves(
+            {"human": "Homo_sapiens", "chimp": "Pan_troglodytes"}
+        )
+        lines = renamed.newick.split("\n")
+        assert lines[0] == "4 1"
+        assert "Homo_sapiens" in renamed.newick
+        assert "Pan_troglodytes" in renamed.newick
+        assert "B(" in renamed.newick
+
     def test_with_paml48_calibration_annotations_includes_header(self, simple_tree):
         """PAML 4.8 格式应自带 PHYLIP 头"""
         cal = CalibrationPoint(

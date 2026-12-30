@@ -223,18 +223,32 @@ class WLogDateMethod(DatingMethod[Union[ToolConfig, WLogDateConfig]]):
         self._effective_root_time: Optional[float] = None
         self._effective_sequence_length: Optional[int] = None
         self._execution_seconds: float = 0.0
+        self._resolved_wlogdate_bin: Optional[str] = None
 
     @property
     def method_name(self) -> str:
         return "wlogdate"
 
+    def _get_executable(self) -> str:
+        """获取 wLogDate 启动脚本路径。"""
+        if self._resolved_wlogdate_bin:
+            return self._resolved_wlogdate_bin
+        custom_path = self.get_software_path("wlogdate_bin")
+        return custom_path if custom_path else self._wld_config.wlogdate_bin
+
     def validate_environment(self) -> bool:
         """检测 wLogDate 是否可用"""
         runner = ProcessRunner()
-        custom_path = self.get_software_path("wlogdate_bin")
-        executable = custom_path if custom_path else self._wld_config.wlogdate_bin
+        executable = self._get_executable()
 
         available = runner.check_executable(executable)
+        if not available and not any(sep in executable for sep in ("/", "\\")):
+            for alias in ("launch_wLogDate.py", "wlogdate"):
+                if alias != executable and runner.check_executable(alias):
+                    executable = alias
+                    self._resolved_wlogdate_bin = alias
+                    available = True
+                    break
 
         if available:
             version = runner.get_version(executable, "-v")
@@ -496,8 +510,7 @@ class WLogDateMethod(DatingMethod[Union[ToolConfig, WLogDateConfig]]):
         output_file = self.work_dir / "wlogdate_output.tre"
 
         # 确定可执行文件路径
-        custom_path = self.get_software_path("wlogdate_bin")
-        executable = custom_path if custom_path else self._wld_config.wlogdate_bin
+        executable = self._get_executable()
 
         # 实际生效值：优先用 prepare_inputs 派生并留在实例上的值，未调用
         # prepare_inputs 时退回配置值（只读，不改配置）。

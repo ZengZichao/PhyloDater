@@ -37,6 +37,7 @@ from ..models import (
     SkewTConstraint,
     SoftBoundsConstraint,
     SoftLowerBoundConstraint,
+    replace_leaf_labels_in_newick,
     strip_leading_newick_comments,
 )
 
@@ -51,6 +52,11 @@ KIND_FIX = "fixage"
 KIND_MIN = "minage"
 KIND_MAX = "maxage"
 _CONSTRAINT_KINDS = (KIND_FIX, KIND_MIN, KIND_MAX)
+
+# PATHd8 removes whitespace from its input file and its Newick reader keeps
+# quotes as part of the taxon label, so tip names must be canonical tokens that
+# appear identically in the tree and in ``mrca:`` directives.
+_PATH_UNSAFE_LABEL_RE = re.compile(r"[^A-Za-z0-9_.-]+")
 
 # NUM_FIX==0 时 meta.c:29-33 用 dprint(RES_FILE, ...) 打印到**输出文件**里：
 # 它把用户的全部 min/max 约束清空（remove_all_constraints）并把根固定为 1.0
@@ -171,6 +177,8 @@ class PATHd8Method(DatingMethod[PATHd8Config]):
         self._process_stdout: str = ""
         self._process_stderr: str = ""
         self._sequence_length_meta: Dict[str, Any] = {}
+        self._tip_name_map: Dict[str, str] = {}
+        self._resolved_pathd8_bin: Optional[str] = None
 
     @property
     def method_name(self) -> str:
@@ -178,6 +186,8 @@ class PATHd8Method(DatingMethod[PATHd8Config]):
 
     def _get_executable(self) -> str:
         """获取 PATHd8 可执行文件路径，优先使用 software_paths 自定义路径。"""
+        if self._resolved_pathd8_bin:
+            return self._resolved_pathd8_bin
         path = self.get_software_path("pathd8_bin")
         return path if path else self.config.pathd8_bin
 
@@ -188,6 +198,13 @@ class PATHd8Method(DatingMethod[PATHd8Config]):
         runner = ProcessRunner()
         executable = self._get_executable()
         available = runner.check_executable(executable)
+        if not available and not any(sep in executable for sep in ("/", "\\")):
+            for alias in ("PATHd8", "pathd8"):
+                if alias != executable and runner.check_executable(alias):
+                    executable = alias
+                    self._resolved_pathd8_bin = alias
+                    available = True
+                    break
 
         if available:
             version = runner.get_version(executable, "--version")
@@ -204,14 +221,69 @@ class PATHd8Method(DatingMethod[PATHd8Config]):
 
         return available
 
+    def _build_tip_name_map(self, tree: PhylogeneticTree) -> Dict[str, str]:
+        """Map original tip names to PATHd8-safe, unique labels.
+
+        PATHd8 strips all whitespace from the input file and its Newick reader
+        does not strip quotes, so quoted or whitespace-containing labels never
+        match the ``mrca:`` directives.  Safe names keep their spelling; unsafe
+        ones are sanitized and de-duplicated; ``parse_results`` restores them.
+        """
+        mapping: Dict[str, str] = {}
+        used: set = set()
+        for name in getattr(tree, "tip_names", None) or []:
+            base = _PATH_UNSAFE_LABEL_RE.sub("_", str(name)).strip("_") or "tip"
+            base = base[:50]
+            candidate = base
+            suffix = 1
+            while candidate in used:
+                suffix += 1
+                tail = f"_{suffix}"
+                candidate = f"{base[: 50 - len(tail)]}{tail}"
+            mapping[name] = candidate
+            used.add(candidate)
+        self._tip_name_map = mapping
+        return mapping
+
+    def _mapped_tip(self, name: str) -> str:
+        mapping: Dict[str, str] = getattr(self, "_tip_name_map", None) or {}
+        return str(mapping.get(name, name))
+
     def _get_root_representative_leaves(
         self, tree: PhylogeneticTree
     ) -> Tuple[str, str]:
-        """从根节点的两个子树各取一片叶子"""
+        """从根节点的两个子树各取一片叶子（dendropy 优先，ete3 回退）。"""
+        newick = strip_leading_newick_comments(getattr(tree, "newick", "") or "")
+        if newick:
+            try:
+                from dendropy import Tree as _DendropyTree
+
+                parsed = _DendropyTree.get(
+                    data=newick, schema="newick", preserve_underscores=True
+                )
+                children = list(parsed.seed_node.child_nodes())
+                if len(children) < 2:
+                    raise ValueError(f"root has only {len(children)} child node(s)")
+                leaves = []
+                for ch in children[:2]:
+                    leaf = next(ch.leaf_iter(), None)
+                    label = (
+                        str(leaf.taxon.label)
+                        if leaf is not None and leaf.taxon is not None
+                        else None
+                    )
+                    if label is not None:
+                        leaves.append(label)
+                if len(leaves) == 2:
+                    return leaves[0], leaves[1]
+                raise ValueError("could not pick one leaf per root subtree")
+            except Exception as e:
+                self.logger.debug(f"dendropy root-split lookup failed: {e}")
+
         try:
             from ete3 import Tree
 
-            et = Tree(strip_leading_newick_comments(tree.newick), format=1)
+            et = Tree(newick, format=1)
             root = et.get_tree_root()
             children = [ch for ch in root.children if not ch.is_leaf()]
             if len(children) < 2:
@@ -226,7 +298,18 @@ class PATHd8Method(DatingMethod[PATHd8Config]):
         except Exception as e:
             self.logger.warning(f"Could not pick root representative leaves: {e}")
 
-        names = tree.tip_names[:2]
+        names = list(tree.tip_names)[:2]
+        if len(names) < 2:
+            raise CalibrationError(
+                "PATHd8: cannot determine root-representative leaves because the "
+                f"tree has fewer than 2 tips (got {len(names)})."
+            )
+        self.logger.warning(
+            "PATHd8: could not identify the root split; falling back to the first "
+            f"two tips ({names[0]!r}, {names[1]!r}) as the root representative "
+            "pair. If they are not on opposite sides of the root, the root "
+            "calibration constrains the WRONG node. Verify the generated infile."
+        )
         return names[0], names[1]
 
     def prepare_inputs(
@@ -255,6 +338,7 @@ class PATHd8Method(DatingMethod[PATHd8Config]):
         self._calibrations = calibrations
         self._written_constraints = []
         self._constraint_report = {}
+        self._build_tip_name_map(tree)
 
         # 验证至少有一个固定年龄约束
         has_fixed = any(
@@ -286,8 +370,14 @@ class PATHd8Method(DatingMethod[PATHd8Config]):
             if seq_len is not None:
                 f.write(f"Sequence length = {seq_len};\n")
 
-            # 树内容
-            f.write(f"{tree.newick}\n\n")
+            # 树内容（标签规整为 PATHd8 可读形式；引号/空白会导致 mrca 指令对不上）
+            canonical_tree = tree
+            try:
+                if hasattr(tree, "with_renamed_leaves"):
+                    canonical_tree = tree.with_renamed_leaves(self._tip_name_map)
+            except Exception:
+                canonical_tree = tree
+            f.write(f"{canonical_tree.newick}\n\n")
 
             # PATHd8 不支持 is_root 关键字：用跨根的两个代表叶构造一个**覆盖根本身**
             # 的 mrca 约束。固定年龄写 fixage；区间/单边界约束同样可以落在根上
@@ -315,6 +405,7 @@ class PATHd8Method(DatingMethod[PATHd8Config]):
                     continue
 
                 rt1, rt2 = self._get_root_representative_leaves(tree)
+                rt1, rt2 = self._mapped_tip(rt1), self._mapped_tip(rt2)
                 safe_name = self._sanitize_name(root_cal.name)
                 constraint = root_cal.age_constraint
 
@@ -380,6 +471,7 @@ class PATHd8Method(DatingMethod[PATHd8Config]):
                     continue
 
                 t1, t2 = cal.mrca_leaf_pair
+                t1, t2 = self._mapped_tip(str(t1)), self._mapped_tip(str(t2))
                 safe_name = self._sanitize_name(cal.name)
 
                 constraint = cal.age_constraint
@@ -910,6 +1002,16 @@ class PATHd8Method(DatingMethod[PATHd8Config]):
 
         return findings
 
+    def _restore_leaf_names(self, newick: str) -> str:
+        """Restore original tip labels in the PATHd8 output tree."""
+        mapping = getattr(self, "_tip_name_map", None) or {}
+        reverse = {
+            safe: original for original, safe in mapping.items() if safe != original
+        }
+        if not reverse:
+            return newick
+        return replace_leaf_labels_in_newick(newick, reverse)
+
     def _restore_internal_node_names(self, newick: str) -> str:
         """将 PATHd8 输出树中的内部节点名恢复为原始校准名称，并确保根节点有标签。
 
@@ -917,21 +1019,49 @@ class PATHd8Method(DatingMethod[PATHd8Config]):
         导致输出树节点名与输入配置不一致。本方法用原始校准名称重新标注内部 MRCA
         节点，使输出树与输入配置保持一致；同时补充根节点标签（PATHd8 默认不写）。
         """
+        sanitized_to_original = {}
+        root_name = None
+        for cal in self._calibrations:
+            if cal.name:
+                sanitized_to_original[self._sanitize_name(cal.name)] = cal.name
+                if cal.is_root_node:
+                    root_name = cal.name
+
+        try:
+            from dendropy import Tree as _DendropyTree
+
+            tree = _DendropyTree.get(
+                data=strip_leading_newick_comments(newick),
+                schema="newick",
+                preserve_underscores=True,
+            )
+            tree.is_rooted = True
+            for node in tree.preorder_node_iter():
+                if node.is_leaf():
+                    continue
+                label = str(node.label or "")
+                original = sanitized_to_original.get(self._sanitize_name(label))
+                if original:
+                    node.label = original
+            if root_name and (tree.seed_node.label or "") == "":
+                tree.seed_node.label = root_name
+            restored: str = str(
+                tree.as_string(
+                    schema="newick",
+                    suppress_rooting=True,
+                    unquoted_underscores=True,
+                ).strip()
+            )
+            if root_name:
+                restored = self._ensure_root_label_in_newick(restored, root_name)
+            return restored
+        except Exception as e:
+            self.logger.debug(f"dendropy PATHd8 internal-name restore failed: {e}")
+
         try:
             from ete3 import Tree
 
             tree = Tree(strip_leading_newick_comments(newick), format=1)
-
-            # 建立 sanitized_name → original_name 映射
-            sanitized_to_original = {}
-            root_name = None
-            for cal in self._calibrations:
-                if cal.name:
-                    sanitized_to_original[self._sanitize_name(cal.name)] = cal.name
-                    if cal.is_root_node:
-                        root_name = cal.name
-
-            # 遍历内部节点，若其 label 的 sanitized 形式命中某校准名，则恢复
             for node in tree.traverse("postorder"):
                 if node.is_leaf():
                     continue
@@ -940,17 +1070,10 @@ class PATHd8Method(DatingMethod[PATHd8Config]):
                 )
                 if original:
                     node.name = original
-
-            # ETE3 write(format=1) 会丢弃根节点名，需要手动注入
-            newick_out: str = tree.write(format=1)
+            ete_out: str = str(tree.write(format=1))
             if root_name:
-                newick_out = self._ensure_root_label_in_newick(newick_out, root_name)
-            return newick_out
-        except ImportError:
-            self.logger.warning(
-                "ete3 not available, cannot restore PATHd8 internal node names"
-            )
-            return newick
+                ete_out = self._ensure_root_label_in_newick(ete_out, root_name)
+            return ete_out
         except Exception as e:
             self.logger.warning(f"Failed to restore PATHd8 internal node names: {e}")
             return newick
@@ -1087,6 +1210,8 @@ class PATHd8Method(DatingMethod[PATHd8Config]):
         # 那个分支在真实输出上逻辑上不可能触发）。
         reconciliation_warnings = self._verify_constraints_were_honoured(content)
 
+        # 恢复原始叶名（输入树曾使用 PATHd8 安全的规范短名）
+        dated_tree_newick = self._restore_leaf_names(dated_tree_newick)
         # 将 PATHd8 输出树中的内部节点名恢复为原始校准名称
         # PATHd8 会把名称中的 '-' 等字符替换为 '_'，导致输出树节点名与输入配置不一致
         dated_tree_newick = self._restore_internal_node_names(dated_tree_newick)
@@ -1169,14 +1294,17 @@ class PATHd8Method(DatingMethod[PATHd8Config]):
             )
             if root_cal is not None:
                 try:
-                    from ete3 import Tree
+                    from dendropy import Tree as _DendropyTree
 
-                    tree = Tree(
-                        strip_leading_newick_comments(dated_tree_newick), format=1
+                    tree = _DendropyTree.get(
+                        data=strip_leading_newick_comments(dated_tree_newick),
+                        schema="newick",
+                        preserve_underscores=True,
                     )
-                    root = tree.get_tree_root()
+                    tree.is_rooted = True
                     root_age = max(
-                        root.get_distance(leaf) for leaf in tree.get_leaves()
+                        float(leaf.distance_from_root())
+                        for leaf in tree.leaf_node_iter()
                     )
                     node_ages[root_cal.name] = NodeAgeEstimate(
                         mean_age=root_age, ci_type=CIType.NONE
@@ -1218,24 +1346,36 @@ class PATHd8Method(DatingMethod[PATHd8Config]):
         遍历整棵树，把其余内部节点的年龄也提取出来，使报告能显示全部内部节点。
         """
         try:
-            from ete3 import Tree
+            from dendropy import Tree as _DendropyTree
 
-            tree = Tree(strip_leading_newick_comments(newick), format=1)
-            root = tree.get_tree_root()
-            root_age = max(root.get_distance(leaf) for leaf in tree.get_leaves())
+            tree = _DendropyTree.get(
+                data=strip_leading_newick_comments(newick),
+                schema="newick",
+                preserve_underscores=True,
+            )
+            tree.is_rooted = True
+            root = tree.seed_node
+            root_age = max(
+                float(leaf.distance_from_root()) for leaf in tree.leaf_node_iter()
+            )
 
-            calibrated_names = {self._sanitize_name(name) for name in node_ages.keys()}
+            calibrated_names = set(node_ages.keys()) | {
+                self._sanitize_name(name) for name in node_ages.keys()
+            }
             idx = 1
-            for node in tree.traverse("postorder"):
+            for node in tree.postorder_node_iter():
                 if node.is_leaf():
                     continue
-                node_name = self._sanitize_name(node.name) if node.name else ""
+                node_name = str(node.label or "")
                 # 已命名的校准节点（含根节点）不再重复加入
-                if node_name and node_name in calibrated_names:
+                if node_name and (
+                    node_name in calibrated_names
+                    or self._sanitize_name(node_name) in calibrated_names
+                ):
                     continue
                 if node is root and "Root" in node_ages:
                     continue
-                age = root_age - root.get_distance(node)
+                age = root_age - float(node.distance_from_root())
                 if age < 0:
                     continue
                 while f"internal_node_{idx}" in node_ages:
@@ -1250,21 +1390,27 @@ class PATHd8Method(DatingMethod[PATHd8Config]):
             )
 
     def _extract_ages_from_tree(self, newick: str) -> Dict[str, NodeAgeEstimate]:
-        """从带分支长度的树中提取节点年龄
+        """从带分支长度的树中提取节点年龄（dendropy 实现，不依赖 ete3）。
 
-        PATHd8 输出的 d8 tree 的分支长度代表绝对时间
+        PATHd8 输出的 d8 tree 的分支长度代表绝对时间；节点年龄 =
+        root_age - distance_from_root。
         """
-        node_ages = {}
+        node_ages: Dict[str, NodeAgeEstimate] = {}
 
         try:
-            from ete3 import Tree
+            from dendropy import Tree as _DendropyTree
 
-            tree = Tree(strip_leading_newick_comments(newick), format=1)
-            root = tree.get_tree_root()
-            root_age = max(root.get_distance(leaf) for leaf in tree.get_leaves())
+            tree = _DendropyTree.get(
+                data=strip_leading_newick_comments(newick),
+                schema="newick",
+                preserve_underscores=True,
+            )
+            tree.is_rooted = True
+            root_age = max(
+                float(leaf.distance_from_root()) for leaf in tree.leaf_node_iter()
+            )
 
             for cal in self._calibrations:
-                # 根节点校准：直接使用根年龄
                 if cal.is_root_node:
                     node_ages[cal.name] = NodeAgeEstimate(
                         mean_age=root_age, ci_type=CIType.NONE
@@ -1278,33 +1424,42 @@ class PATHd8Method(DatingMethod[PATHd8Config]):
                     continue
 
                 tip1, tip2 = cal.mrca_leaf_pair
+                taxa = []
+                for tip in (tip1, tip2):
+                    taxon = tree.taxon_namespace.get_taxon(str(tip))
+                    if taxon is None:
+                        taxon = tree.taxon_namespace.get_taxon(
+                            self._mapped_tip(str(tip))
+                        )
+                    if taxon is None:
+                        break
+                    taxa.append(taxon)
+                if len(taxa) != 2:
+                    self.logger.warning(
+                        f"Could not extract age for {cal.name}: tips {tip1!r}/{tip2!r} "
+                        "are not present in the PATHd8 output tree"
+                    )
+                    continue
 
                 try:
-                    mrca = tree.get_common_ancestor(tip1, tip2)
-                    # PATHd8 树中分支长度为绝对时间
-                    # root.get_distance(mrca) = 从根到MRCA的路径长度 = root_age - age
-                    # age = 根年龄 - 根到MRCA距离
-                    root_to_mrca = root.get_distance(mrca)
-                    age = root_age - root_to_mrca
-
+                    mrca = tree.mrca(taxa=taxa)
+                    age = root_age - float(mrca.distance_from_root())
                     if age < 0:
                         self.logger.warning(
                             f"Negative age computed for {cal.name}: "
-                            f"root_age={root_age}, root_to_mrca={root_to_mrca}"
+                            f"root_age={root_age}, root_to_mrca={root_age - age}"
                         )
                         continue
-
                     node_ages[cal.name] = NodeAgeEstimate(
                         mean_age=age, ci_type=CIType.NONE
                     )
                 except Exception as e:
                     self.logger.warning(f"Could not extract age for {cal.name}: {e}")
 
-            # 补充未命名的内部节点
             self._add_unnamed_internal_nodes(newick, node_ages)
 
-        except ImportError:
-            self.logger.warning("ete3 not available, cannot extract ages from tree")
+        except Exception as e:
+            self.logger.warning(f"Could not extract ages from PATHd8 tree: {e}")
 
         return node_ages
 

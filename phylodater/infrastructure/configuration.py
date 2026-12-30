@@ -376,18 +376,34 @@ class LSD2Config:
     真正拼进命令行的透传通道。
 
     .. note::
-       ``clock_sd`` 与 ``date_outlier`` 同样没有被 ``lsd2_method`` 读取（属于同一
-       类残留字段）。它们不在本次修复的分派范围内，因此暂留原状，但**不要**在
-       文档或稿件里把它们描述为生效参数；实际生效的字段只有 ``model``、
-       ``iqtree_bin``、``date_options``。
+       原版独立 ``lsd2`` 后端（``backend="lsd2"``）生效的字段是 ``lsd2_bin``、
+       ``lsd2_options``、``sequence_length``；IQ-TREE2 后端（``backend="iqtree"``）
+       生效的字段是 ``model``、``iqtree_bin``、``clock_sd``、``date_outlier``、
+       ``date_options``（``clock_sd``/``date_outlier`` 会传给 IQ-TREE 的
+       ``--clock-sd``/``--date-outlier``，``date_options`` 最后追加，可覆盖它们）。
     """
 
     # 替换模型。None = 按比对序列类型自动选择（核酸 -> GTR+G，蛋白 -> LG+G）。
     # IQ-TREE2 的 --date 流程必须显式给出 -m（否则跑 modelFinder），但模型与
     # 数据类型不匹配时 IQ-TREE2 会把模型名当成文件路径并报
     # "ERROR: File not found LG"，因此默认不写死氨基酸模型。
+    # 仅 IQ-TREE2 后端使用；独立版 lsd2 后端不需要替换模型。
     model: Optional[str] = None
+    #: 执行后端：
+    #:   - ``"auto"``（默认）：优先使用独立版 lsd2 二进制（``lsd2_bin``），
+    #:     找不到时回退到 IQ-TREE2 集成的 ``--date`` LSD2 实现；
+    #:   - ``"lsd2"``：强制使用原版独立 lsd2（如 lsd2 v2.4.4）；
+    #:   - ``"iqtree"``：强制使用 IQ-TREE2 的 ``--date`` 流程。
+    backend: str = "auto"
+    # 独立版 lsd2 可执行文件（也可以用 software_paths.lsd2_bin 指定）。
+    lsd2_bin: str = "lsd2"
+    # IQ-TREE2 可执行文件（仅 iqtree 后端使用）。
     iqtree_bin: str = "iqtree2"
+    # 额外透传给独立版 lsd2 的命令行选项（按 shell 规则分词）。
+    lsd2_options: Optional[str] = None
+    # 序列长度（lsd2 -s）。None = 从比对读取，没有比对时用 1000 并警告。
+    sequence_length: Optional[int] = None
+    # 以下三个字段仅 IQ-TREE2 的 --date 流程使用（独立版 lsd2 后端忽略）。
     clock_sd: float = 0.2
     date_options: Optional[str] = None
     date_outlier: Optional[str] = None
@@ -396,6 +412,17 @@ class LSD2Config:
         """验证参数范围"""
         if self.clock_sd <= 0:
             raise ValueError(f"clock_sd must be > 0, got {self.clock_sd}")
+        if not self.lsd2_bin or not self.lsd2_bin.strip():
+            raise ValueError("lsd2_bin cannot be empty")
+        if not self.iqtree_bin or not self.iqtree_bin.strip():
+            raise ValueError("iqtree_bin cannot be empty")
+        self.backend = (self.backend or "auto").strip().lower()
+        if self.backend not in {"auto", "lsd2", "iqtree"}:
+            raise ValueError(
+                f"backend must be one of 'auto', 'lsd2', 'iqtree'; got {self.backend!r}"
+            )
+        if self.sequence_length is not None and self.sequence_length <= 0:
+            raise ValueError(f"sequence_length must be > 0, got {self.sequence_length}")
 
 
 @dataclass
@@ -430,7 +457,7 @@ class WLogDateConfig:
 class MDCatConfig:
     """MD-Cat 配置"""
 
-    mdcat_bin: str = "mdcat"
+    mdcat_bin: str = "md_cat.py"
     ncat: int = 50  # 速率类别数
     nrep: int = 100  # 随机初始化次数
     max_iter: int = 100  # 最大 EM 迭代次数
@@ -544,6 +571,7 @@ class SoftwarePaths:
     codeml_bin: Optional[str] = None
     baseml_bin: Optional[str] = None
     iqtree_bin: Optional[str] = None
+    lsd2_bin: Optional[str] = None
     r8s_bin: Optional[str] = None
     pyr8s_bin: Optional[str] = None
     treepl_bin: Optional[str] = None

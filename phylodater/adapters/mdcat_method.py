@@ -84,6 +84,7 @@ class MDCatMethod(DatingMethod[MDCatConfig]):
         self._node_label_map: Dict[str, str] = {}
         self._use_direct_import = self.config.use_direct_import
         self._mdcat_func: Optional[Callable[..., Any]] = None
+        self._resolved_mdcat_bin: Optional[str] = None
 
     @property
     def method_name(self) -> str:
@@ -91,6 +92,8 @@ class MDCatMethod(DatingMethod[MDCatConfig]):
 
     def _get_executable(self) -> str:
         """获取 MD-Cat 可执行文件路径，优先使用 software_paths 自定义路径。"""
+        if self._resolved_mdcat_bin:
+            return self._resolved_mdcat_bin
         path = self.get_software_path("mdcat_bin")
         return path if path else self.config.mdcat_bin
 
@@ -117,6 +120,13 @@ class MDCatMethod(DatingMethod[MDCatConfig]):
         runner = ProcessRunner()
         executable = self._get_executable()
         available = runner.check_executable(executable)
+        if not available and not any(sep in executable for sep in ("/", "\\")):
+            for alias in ("md_cat.py", "mdcat", "md-cat", "MD-Cat"):
+                if alias != executable and runner.check_executable(alias):
+                    executable = alias
+                    self._resolved_mdcat_bin = alias
+                    available = True
+                    break
 
         if available:
             self.software_version = self._package_version("MD-Cat") or executable

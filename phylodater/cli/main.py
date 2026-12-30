@@ -344,11 +344,15 @@ def _create_dating_subparser(
              psrf_threshold, ess_threshold
   treepl:    initial_smooth, cvstart, cvstop, cviter, cvmultstep
   pathd8:    (无额外参数；任何取值都会被拒绝)
-  r8s:       method(LF/NPRS/PL), smoothing, algorithm, r8s_bin
-  lsd2:      model, iqtree_bin, clock_sd, date_options, date_outlier
-             注：本通路的 LSD2 结果不含日期置信区间（恒为 CIType.NONE）。
-             原先文档中的 date_ci 从未被任何适配器传给 IQ-TREE，已移除（E-4）；
-             需要 IQ-TREE 自有的日期相关开关，请用 date_options 原样透传。
+  r8s:       method(LF/PL), smoothing, algorithm, r8s_bin
+             注：原版 r8s 1.81 仅支持 method=LF|PL 与 algorithm=TN，
+             NPRS/POWELL/QNEWT 会被自动回退并告警。
+  lsd2:      backend(auto/lsd2/iqtree), lsd2_bin, lsd2_options, sequence_length,
+             model, iqtree_bin, clock_sd, date_options, date_outlier
+             注：backend=lsd2（或 auto 且找到 lsd2_bin）走原版独立 lsd2，
+             不使用 IQ-TREE 集成路径。原有 IQ-TREE 通路的 LSD2 结果不含日期
+             置信区间（恒为 CIType.NONE）；需要 IQ-TREE 自有的日期相关开关，
+             请用 date_options 原样透传。
   wlogdate:  backward_time, num_replicates, root_time, leaf_time,
              sequence_length, max_iter, pseudocount, zero_branch_len
   mdcat:     ncat, nrep, max_iter, backward_time, as_date,
@@ -1188,6 +1192,8 @@ def _apply_method_args(
         "paml_path": ("software_paths", "paml_path"),
         "mcmctree_bin": ("software_paths", "mcmctree_bin"),
         "iqtree_bin": ("software_paths", "iqtree_bin"),
+        "lsd2_bin": ("software_paths", "lsd2_bin"),
+        "r8s_bin": ("software_paths", "r8s_bin"),
     }
 
     for key, value in method_args.items():

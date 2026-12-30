@@ -22,6 +22,7 @@ class SoftwareInfo:
     brew_package: Optional[str] = None
     apt_package: Optional[str] = None
     description: str = ""
+    source_command: Optional[str] = None
 
 
 class ProbeStatus(str, Enum):
@@ -120,32 +121,15 @@ SOFTWARE_CATALOG: Dict[str, SoftwareInfo] = {
     ),
     "mdcat": SoftwareInfo(
         name="MD-Cat",
-        # 可执行/包名核对（审阅项 C-56 附带项）：上游仓库
-        # `PhyloDater-参考软件/原始代码-MD-Cat` 的入口脚本是 `md_cat.py`，
-        # setup.py 以 `scripts=['md_cat.py', 'simulate.py']` 安装（pip 装完后
-        # 命令名保留 .py 后缀），发行名是 `MD-Cat`（见 MD_Cat.egg-info/PKG-INFO：
-        # `Name: MD-Cat`、`Version: 1.0.1`）。也就是说上游**没有** `mdcat` 这个
-        # 可执行名。anaconda.org 检索 `mdcat` 只命中 conda-forge 的
-        # "Show markdown documents on text terminals"（终端 Markdown 查看器，与本
-        # 软件无关），未见于 bioconda；而 conda 的常规配置里 bioconda 依赖
-        # conda-forge 通道，于是本目录生成的 `conda install -c bioconda mdcat`
-        # 很可能装上那个错的东西（此推断待人工复核，见交付说明）。
-        # 适配器实际探测/调用的路径另有其来源：配置项 `software_paths.mdcat_bin`
-        # （`adapters/mdcat_method.py:80-83`），其代码默认值是 `mdcat`
-        # （`infrastructure/configuration.py:374`），config.example.yaml 里却写
-        # `MD-Cat` —— 三处命名互不相同。把它们对齐需要改 adapters/、
-        # infrastructure/configuration.py 与文档，属跨文件改动，本轮不动。
-        executable="mdcat",
-        conda_package="mdcat",
-        conda_channel="bioconda",
+        # 上游 setup.py 以 ``scripts=['md_cat.py', 'simulate.py']`` 安装入口脚本，
+        # 发行名是 ``MD-Cat``；conda 上的 ``mdcat`` 是无关的终端 Markdown 查看器，
+        # 因此这里不提供 conda 安装建议，而是指向源码安装。
+        executable="md_cat.py",
+        conda_package="",
+        conda_channel="",
         apt_package=None,
-        # 原名解释有误："Cat" 指速率**类别**（categorical rate distribution），
-        # 与 Catmull-Rom/Friedman 样条定年无关。判据见上游 README：
-        # "MD-Cat relaxes the molecular clock assumption by approximating the rate
-        #  distribution by a categorical distribution. The only required parameter
-        #  for this model is the number of rate categories, which is default to 50."
-        # 以及 PKG-INFO 的 Summary: "Phylogenetic dating under a flexible
-        # categorical model using Expectation-Maximization"。
+        source_command="pip install git+https://github.com/uym2/MD-Cat.git",
+        # "Cat" 指速率**类别**（categorical rate distribution），不是样条定年。
         description=(
             "Molecular Dating with rate Categories " "(categorical rate distribution)"
         ),
@@ -208,20 +192,31 @@ class SoftwareDependencyManager:
         commands = []
         commands.append(f"# Install {info.name} on macOS")
         commands.append("")
-        commands.append("# Option 1: Using conda (recommended)")
-        if info.conda_channel == "bioconda":
-            commands.append(f"conda install -c bioconda {info.conda_package}")
+        if info.conda_package and info.conda_channel:
+            commands.append("# Option 1: Using conda (recommended)")
+            if info.conda_channel == "bioconda":
+                commands.append(f"conda install -c bioconda {info.conda_package}")
+            else:
+                commands.append(
+                    f"conda install -c {info.conda_channel} {info.conda_package}"
+                )
+            commands.append("")
         else:
             commands.append(
-                f"conda install -c {info.conda_channel} {info.conda_package}"
+                f"# No conda package is published for {info.name}; see the "
+                "source install options below"
             )
-        commands.append("")
+            commands.append("")
+        if info.source_command:
+            commands.append("# Install from source")
+            commands.append(info.source_command)
+            commands.append("")
         if info.brew_package:
-            commands.append("# Option 2: Using Homebrew")
+            commands.append("# Using Homebrew")
             commands.append(f"brew install {info.brew_package}")
-        commands.append("")
-        commands.append("# Option 3: Using MacPorts")
+            commands.append("")
         if info.apt_package:
+            commands.append("# Using MacPorts")
             commands.append(f"# sudo port install {info.apt_package}")
         return "\n".join(commands)
 
@@ -231,19 +226,30 @@ class SoftwareDependencyManager:
         commands = []
         commands.append(f"# Install {info.name} on Linux")
         commands.append("")
-        commands.append("# Option 1: Using conda (recommended)")
-        if info.conda_channel == "bioconda":
-            commands.append(f"conda install -c bioconda {info.conda_package}")
+        if info.conda_package and info.conda_channel:
+            commands.append("# Option 1: Using conda (recommended)")
+            if info.conda_channel == "bioconda":
+                commands.append(f"conda install -c bioconda {info.conda_package}")
+            else:
+                commands.append(
+                    f"conda install -c {info.conda_channel} {info.conda_package}"
+                )
+            commands.append("")
         else:
             commands.append(
-                f"conda install -c {info.conda_channel} {info.conda_package}"
+                f"# No conda package is published for {info.name}; see the "
+                "source install options below"
             )
-        commands.append("")
+            commands.append("")
+        if info.source_command:
+            commands.append("# Install from source")
+            commands.append(info.source_command)
+            commands.append("")
         if info.apt_package:
-            commands.append("# Option 2: Using apt-get")
+            commands.append("# Using apt-get")
             commands.append(f"sudo apt-get install {info.apt_package}")
-        commands.append("")
-        commands.append("# Option 3: Build from source")
+            commands.append("")
+        commands.append("# Build from source")
         commands.append(f"# See {info.name} documentation for build instructions")
         return "\n".join(commands)
 

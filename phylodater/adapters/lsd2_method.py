@@ -1,7 +1,14 @@
 """
-LSD2Method - LSD2 (IQ-TREE2) 定年适配器
+LSD2Method - LSD2 定年适配器
 
-实现基于 IQ-TREE2 的 LSD2 定年功能
+支持两种后端（``LSD2Config.backend``）：
+- ``lsd2``：原版独立 lsd2 二进制（如 v2.4.4，``lsd2 -i tree -d date -s L -o prefix``）。
+  输入为独立 lsd2 的 date 文件（首行行数、``tip date``、``mrca(t1,t2) value``），
+  年龄轴写成负值（负 Ma，tips=0）；输出解析 ``<prefix>.date.nexus`` 的
+  ``[&date=...]`` 注解。``auto``（默认）优先选用独立版，找不到时回退 IQ-TREE2。
+- ``iqtree``：基于 IQ-TREE2 ``--date`` 的集成实现（历史通路）。
+
+IQ-TREE 通路的约定：
 - 使用 -te 参数而非 -t
 - 解析 .timetree.nex 获取节点日期
 - 约束语义一律经 models/constraints.to_software_format("lsd2") 集中渲染：
@@ -9,7 +16,9 @@ LSD2Method - LSD2 (IQ-TREE2) 定年适配器
   年龄 ≤ T）/ ``NA:-T``（下界，年龄 ≥ T）。该单边语义经 IQ-TREE 2.3.6 /
   3.1.3 实测回读校准节点年龄确认（``-T:NA`` 解码为 age ≤ T、``NA:-T`` 解码为
   age ≥ T），凡 LSD2 无法精确表达的约束（软界/概率先验）都发出
-  SemanticDegradationWarning。
+  SemanticDegradationWarning。独立 lsd2 后端的约束同样由该集中渲染结果转换，
+  转换为 lsd2 原生的 ``l()``（上界）/ ``u()``（下界）/ ``b()``（区间）语法。
+
 - 叶节点采样日期按输入树保留，仅在确实没有日期时按"现在"（0）处理并告警
   （异时采样 / 尾型定年是 LSD2 的主要用途之一）。
 """
@@ -51,6 +60,7 @@ from ..models import (
     SoftBoundsConstraint,
     SoftLowerBoundConstraint,
     UniformAgeConstraint,
+    replace_leaf_labels_in_newick,
     strip_leading_newick_comments,
 )
 
@@ -67,15 +77,21 @@ _DATE_COMMENT_PATTERN = re.compile(
     r"\s*=\s*([^\];]+)",
     re.IGNORECASE,
 )
+# LSD2 reads tree labels up to whitespace/``,()`` and date-file tokens up to
+# whitespace/``(),`` -- quotes are kept verbatim (readLabel does not strip them).
+# Any such character in a tip name therefore has to be replaced before writing
+# the tree/date file, otherwise the date file cannot address the tree tip.
+_LSD2_UNSAFE_LABEL_RE = re.compile(r"[\s,()\[\]{}\"'`;:<>]+")
+_TIP_DATE_SUFFIX_SEP = "|"
 
 
 @DatingMethodRegistry.register("lsd2")
 class LSD2Method(DatingMethod[LSD2Config]):
     """
-    LSD2 (IQ-TREE2) 定年适配器
+    LSD2 定年适配器
 
     特性：
-    - 使用 -te 参数固定拓扑（而非 -t）
+    - 支持原版独立 lsd2 二进制与 IQ-TREE2 ``--date`` 两种后端
     - 约束一律经集中的 to_software_format("lsd2") 渲染（区间 / 单边 NA 语法），
       无法精确表达语义时发 SemanticDegradationWarning，绝不塌成等式约束
     - 叶节点采样日期按输入树保留，缺失才按 0（现在）处理并告警
@@ -113,15 +129,46 @@ class LSD2Method(DatingMethod[LSD2Config]):
         )  # 收集需要写入 DatingResult/runtime_metadata 的警告
         self._execution_seconds: float = 0.0
         self._seq_type: Optional[str] = None
+        # 实际执行后端：显式 backend=lsd2 时直接走独立版；auto/iqtree 在直接
+        # 调用 prepare_inputs 的传统单元测试路径默认走 IQ-TREE 通路（与旧行为
+        # 一致），validate_environment 会按可执行文件存在性解析 auto。
+        configured_backend = (
+            (getattr(method_config, "backend", "auto") or "auto").strip().lower()
+        )
+        self._backend: str = "lsd2" if configured_backend == "lsd2" else "iqtree"
+        self._alignment_path: Optional[Path] = None
+        # Executables resolved by validate_environment() (may be an alias such as
+        # lsd2_unix / iqtree when the configured bare name is not on PATH).
+        self._resolved_lsd2_bin: Optional[str] = None
+        self._resolved_iqtree_bin: Optional[str] = None
+        # Original tip name -> LSD2-safe tip name (needed because LSD2 does not
+        # strip Newick quotes and cannot read names containing whitespace).
+        self._tip_name_map: Dict[str, str] = {}
+        self._tree_is_rooted: bool = True
 
     @property
     def method_name(self) -> str:
         return "lsd2"
 
-    def _get_executable(self) -> str:
+    def _get_iqtree_executable(self) -> str:
         """获取 IQ-TREE2 可执行文件路径，优先使用 software_paths 自定义路径。"""
+        if getattr(self, "_resolved_iqtree_bin", None):
+            return str(self._resolved_iqtree_bin)
         path = self.get_software_path("iqtree_bin")
         return path if path else self.config.iqtree_bin
+
+    def _get_lsd2_executable(self) -> str:
+        """获取原版独立 lsd2 可执行文件路径，优先使用 software_paths 自定义路径。"""
+        if getattr(self, "_resolved_lsd2_bin", None):
+            return str(self._resolved_lsd2_bin)
+        path = self.get_software_path("lsd2_bin")
+        return path if path else self.config.lsd2_bin
+
+    def _get_executable(self) -> str:
+        """当前后端对应的可执行文件路径。"""
+        if self._backend == "lsd2":
+            return self._get_lsd2_executable()
+        return self._get_iqtree_executable()
 
     @staticmethod
     def _detect_alignment_seq_type(alignment_path: Optional[Path]) -> Optional[str]:
@@ -233,21 +280,157 @@ class LSD2Method(DatingMethod[LSD2Config]):
         )
         return chosen
 
+    @staticmethod
+    def _find_executable(
+        runner: ProcessRunner, configured: str, aliases: Tuple[str, ...]
+    ) -> Optional[str]:
+        """Return a runnable command: *configured* first, then known aliases.
+
+        Aliases are only tried for a bare command name (never for an explicit
+        path) and skipping the configured name itself.  This lets the default
+        names work across distributions (e.g. ``lsd2_unix`` from the official
+        release archive, ``iqtree`` instead of ``iqtree2``).
+        """
+        if runner.check_executable(configured):
+            return configured
+        if any(sep in configured for sep in ("/", "\\")):
+            return None
+        for alias in aliases:
+            if alias == configured:
+                continue
+            if runner.check_executable(alias):
+                return alias
+        return None
+
     def validate_environment(self) -> bool:
-        """检测 IQ-TREE2 是否可用"""
+        """检测 LSD2 后端是否可用并解析实际执行后端。
+
+        ``backend="auto"`` 时优先使用原版独立 lsd2（``lsd2_bin``），找不到再回退
+        IQ-TREE2 的 ``--date`` 通路。显式指定 ``backend="lsd2"`` 或 ``"iqtree"``
+        时只检查对应可执行文件，不会悄悄换后端。
+        """
         runner = ProcessRunner()
-        executable = self._get_executable()
+        requested = (getattr(self.config, "backend", "auto") or "auto").strip().lower()
+        lsd2_exe = self._get_lsd2_executable()
+        iqtree_exe = self._get_iqtree_executable()
 
-        available = runner.check_executable(executable)
+        lsd2_found = self._find_executable(runner, lsd2_exe, ("lsd2", "lsd2_unix"))
+        iqtree_found = self._find_executable(runner, iqtree_exe, ("iqtree2", "iqtree"))
 
-        if available:
+        chosen: Optional[Tuple[str, str]] = None
+        if requested == "lsd2":
+            if lsd2_found:
+                chosen = ("lsd2", lsd2_found)
+            else:
+                self.logger.warning(f"LSD2 (standalone) not found: {lsd2_exe}")
+        elif requested == "iqtree":
+            if iqtree_found:
+                chosen = ("iqtree", iqtree_found)
+            else:
+                self.logger.warning(f"IQ-TREE2 not found: {iqtree_exe}")
+        else:
+            if lsd2_found:
+                chosen = ("lsd2", lsd2_found)
+            elif iqtree_found:
+                chosen = ("iqtree", iqtree_found)
+            else:
+                self.logger.warning(
+                    "Neither standalone LSD2 "
+                    f"({lsd2_exe}) nor IQ-TREE2 ({iqtree_exe}) found"
+                )
+
+        if chosen is None:
+            return False
+
+        backend, executable = chosen
+        self._backend = backend
+        if backend == "lsd2":
+            self._resolved_lsd2_bin = executable
+            version = runner.get_version(executable, "-V")
+            self.software_version = version or f"lsd2 binary {executable}"
+            self.logger.info(
+                f"LSD2 standalone detected: {self.software_version} "
+                f"(backend=lsd2, executable={executable})"
+            )
+        else:
+            self._resolved_iqtree_bin = executable
             version = runner.get_version(executable, "--version")
             self.software_version = version or None
-            self.logger.info(f"IQ-TREE2 detected: {version or 'unknown version'}")
-        else:
-            self.logger.warning(f"IQ-TREE2 not found: {executable}")
+            self.logger.info(
+                f"IQ-TREE2 detected: {version or 'unknown version'} (backend=iqtree)"
+            )
+        return True
 
-        return available
+    def _build_tip_name_map(self, tree: PhylogeneticTree) -> Dict[str, str]:
+        """Build an original -> LSD2-safe tip-name mapping.
+
+        LSD2's Newick reader keeps quotes as part of the taxon label and its date
+        file tokenizer splits on whitespace, so quoted labels or labels containing
+        spaces/parentheses/commas can never be matched between the tree file and
+        the ``-d`` date file.  Names that are already LSD2-safe keep their exact
+        spelling (``A|-0.045`` keeps the ``|`` date suffix); unsafe names are
+        sanitized and de-duplicated.  ``parse_results`` restores the original
+        names in the returned dated tree.
+        """
+        mapping: Dict[str, str] = {}
+        used: set = set()
+        for name in getattr(tree, "tip_names", None) or []:
+            safe = _LSD2_UNSAFE_LABEL_RE.sub("_", str(name)).strip().strip("_")
+            if not safe:
+                safe = "tip"
+            candidate = safe
+            suffix = 1
+            while candidate in used:
+                suffix += 1
+                candidate = f"{safe}_{suffix}"
+            mapping[name] = candidate
+            used.add(candidate)
+        self._tip_name_map = mapping
+        return mapping
+
+    def _mapped_tip(self, name: str) -> str:
+        mapping: Dict[str, str] = getattr(self, "_tip_name_map", None) or {}
+        return str(mapping.get(name, name))
+
+    def _mapped_pair(self, pair: Optional[Any]) -> Optional[Tuple[str, str]]:
+        if not pair or len(pair) < 2:
+            return None
+        values = [self._mapped_tip(str(t)) for t in pair]
+        return values[0], values[1]
+
+    def _mapped_calibrations(self) -> List[CalibrationPoint]:
+        """Return calibrations whose ``mrca_leaf_pair`` uses LSD2-safe tip names."""
+        import copy
+
+        mapping = getattr(self, "_tip_name_map", None) or {}
+        if not mapping or all(k == v for k, v in mapping.items()):
+            return self._calibrations
+        mapped: List[CalibrationPoint] = []
+        for cal in self._calibrations:
+            clone = copy.copy(cal)
+            pair = self._mapped_pair(cal.mrca_leaf_pair)
+            if pair is not None:
+                clone.mrca_leaf_pair = pair
+            mapped.append(clone)
+        return mapped
+
+    def _write_lsd2_tree(self, tree: PhylogeneticTree, path: Path) -> None:
+        """Write the input tree canonicalized for LSD2 (no internal labels/quotes)."""
+        mapping = self._tip_name_map or {
+            name: name for name in (getattr(tree, "tip_names", None) or [])
+        }
+        # ``with_renamed_leaves`` rebuilds the Newick from the parsed tree, which
+        # strips unnecessary quotes (DendroPy/other writers quote labels even when
+        # LSD2 would read them without quotes).
+        canonical = tree
+        try:
+            if hasattr(tree, "with_renamed_leaves"):
+                canonical = tree.with_renamed_leaves(mapping)
+            if hasattr(canonical, "without_internal_labels"):
+                canonical = canonical.without_internal_labels()
+        except Exception:
+            canonical = tree
+        canonical.write(path)
 
     def _get_root_representative_leaves(
         self, tree: PhylogeneticTree
@@ -475,13 +658,14 @@ class LSD2Method(DatingMethod[LSD2Config]):
         self._warn_if_cannot_represent_exactly(constraint, cal_name, value)
         return value
 
-    def _write_tip_date_lines(
-        self, f: TextIO, tree: PhylogeneticTree
-    ) -> Tuple[int, int]:
-        """写叶节点日期行：有日期用真实值，无日期按 0（现在）并告警。
+    def _resolve_tip_dates(
+        self, tree: PhylogeneticTree
+    ) -> Tuple[List[str], Dict[str, str], List[str]]:
+        """解析叶节点采样日期，校验轴向并发出缺失日期告警。
 
         Returns:
-            (dated, undated) 计数。
+            (tips, numeric, undated)：全部叶名、带 Ma 轴日期的叶名→日期串、
+            未带日期（按 0 处理）的叶名列表。
         """
         tips = list(tree.tip_names)
         numeric, calendar = self._extract_tip_sampling_dates(tree)
@@ -501,9 +685,6 @@ class LSD2Method(DatingMethod[LSD2Config]):
             )
 
         undated = [tip for tip in tips if tip not in numeric]
-        for tip in tips:
-            f.write(f"{tip}\t{numeric.get(tip, 0)}\n")
-
         if undated:
             preview = ", ".join(undated[:5])
             suffix = "..." if len(undated) > 5 else ""
@@ -521,9 +702,75 @@ class LSD2Method(DatingMethod[LSD2Config]):
                 f"LSD2: preserved the sampling dates of all {len(numeric)} tip(s) "
                 "from the input tree."
             )
+        return tips, numeric, undated
+
+    def _write_tip_date_lines(
+        self, f: TextIO, tree: PhylogeneticTree
+    ) -> Tuple[int, int]:
+        """写叶节点日期行：有日期用真实值，无日期按 0（现在）并告警。
+
+        Returns:
+            (dated, undated) 计数。
+        """
+        tips, numeric, undated = self._resolve_tip_dates(tree)
+        for tip in tips:
+            label = self._mapped_tip(tip)
+            f.write(f"{label}\t{numeric.get(tip, 0)}\n")
         return len(numeric), len(undated)
 
+    def _standalone_constraint_value(
+        self, constraint: Optional[AgeConstraint], cal_name: str
+    ) -> str:
+        """把约束转换原版 lsd2 date 文件的原生值语法。
+
+        ``to_software_format("lsd2")`` 渲染的 IQ-TREE 语法与独立 lsd2 共用同一
+        "负值 = 过去"轴，只需换写法：
+
+        - ``-T``（固定年龄）→ ``-T``（即 ``mrca(...) -T``，固定日期）
+        - ``-max:-min``（硬区间）→ ``b(-max,-min)``（date ∈ [-max, -min]）
+        - ``-max:NA``（年龄 ≤ max）→ ``l(-max)``（date ≥ -max，不能更年轻）
+        - ``NA:-min``（年龄 ≥ min）→ ``u(-min)``（date ≤ -min，不能更老）
+        """
+        value = self._constraint_value_for_lsd2(constraint, cal_name)
+        parts = [part.strip() for part in value.split(":")]
+        if len(parts) == 1:
+            return parts[0]
+        if len(parts) != 2 or not parts[0] or not parts[1]:
+            raise CalibrationError(
+                f"LSD2 standalone: cannot convert rendered date constraint "
+                f"'{value}' of calibration '{cal_name}' to lsd2 syntax."
+            )
+        left, right = parts
+        left_na = left.upper() == "NA"
+        right_na = right.upper() == "NA"
+        if left_na and right_na:
+            raise CalibrationError(
+                f"LSD2 standalone: calibration '{cal_name}' rendered to an "
+                "unbounded constraint 'NA:NA'; at least one bound is required."
+            )
+        if left_na:
+            return f"u({right})"
+        if right_na:
+            return f"l({left})"
+        return f"b({left},{right})"
+
     def prepare_inputs(
+        self,
+        tree: PhylogeneticTree,
+        calibrations: List[CalibrationPoint],
+        alignment_path: Optional[Path] = None,
+    ) -> Dict:
+        """生成当前后端的 LSD2 输入文件。"""
+        self._build_tip_name_map(tree)
+        try:
+            self._tree_is_rooted = bool(tree.is_rooted)
+        except Exception:
+            self._tree_is_rooted = True
+        if self._backend == "lsd2":
+            return self._prepare_inputs_standalone(tree, calibrations, alignment_path)
+        return self._prepare_inputs_iqtree(tree, calibrations, alignment_path)
+
+    def _prepare_inputs_iqtree(
         self,
         tree: PhylogeneticTree,
         calibrations: List[CalibrationPoint],
@@ -541,17 +788,15 @@ class LSD2Method(DatingMethod[LSD2Config]):
         self._calibrations = calibrations
         self._warnings = []
 
-        # 检查内部节点校准数量
-        internal_cals = [cal for cal in calibrations if not cal.is_root_node]
-        if len(internal_cals) == 0:
+        if not calibrations:
             raise CalibrationError(
-                "LSD2 requires at least one internal node calibration. "
-                "A tree with only tip dates cannot infer absolute dates."
+                "LSD2 requires at least one calibration point (a root or internal "
+                "node age constraint) to infer absolute dates."
             )
 
-        # 准备树文件
+        # 准备树文件（标签规整为 LSD2 可读形式，避免引号/空白导致日期文件对不上）
         tree_file = self.work_dir / "input_tree.nwk"
-        tree.without_internal_labels().write(tree_file)
+        self._write_lsd2_tree(tree, tree_file)
 
         # 生成约束文件（采样时间文件）
         constraints_file = self.work_dir / "constraints.date"
@@ -581,6 +826,7 @@ class LSD2Method(DatingMethod[LSD2Config]):
                     root_cal.age_constraint, root_cal.name
                 )
                 rt1, rt2 = self._get_root_representative_leaves(tree)
+                rt1, rt2 = self._mapped_tip(rt1), self._mapped_tip(rt2)
                 f.write(f"{rt1},{rt2}\t{value_str}\n")
                 written += 1
 
@@ -596,7 +842,9 @@ class LSD2Method(DatingMethod[LSD2Config]):
                 value_str = self._constraint_value_for_lsd2(
                     cal.age_constraint, cal.name
                 )
-                tips_str = ",".join(cal.mrca_leaf_pair)
+                tips_str = ",".join(
+                    self._mapped_tip(str(t)) for t in cal.mrca_leaf_pair
+                )
                 f.write(f"{tips_str}\t{value_str}\n")
                 written += 1
 
@@ -629,8 +877,114 @@ class LSD2Method(DatingMethod[LSD2Config]):
         self.logger.info(f"Generated LSD2 constraint file: {constraints_file}")
         return self._input_files
 
+    def _prepare_inputs_standalone(
+        self,
+        tree: PhylogeneticTree,
+        calibrations: List[CalibrationPoint],
+        alignment_path: Optional[Path] = None,
+    ) -> Dict:
+        """生成原版独立 lsd2 的输入文件（树 + lsd2 原生 date 文件）。
+
+        date 文件格式（见 lsd2 手册 / examples）：
+            第 1 行：后续行数 N
+            叶节点：``tip<TAB>date``（Ma 轴：tip=0 表示现在）
+            节点约束：``mrca(tip1,tip2) <value>``，value 为
+              ``-T``（固定日期）/ ``l(-T)``（date ≥ -T，年龄 ≤ T）/
+              ``u(-T)``（date ≤ -T，年龄 ≥ T）/ ``b(-max,-min)``（区间）。
+        """
+        self._calibrations = calibrations
+        self._warnings = []
+        self._alignment_path = (
+            Path(alignment_path)
+            if alignment_path and Path(alignment_path).exists()
+            else None
+        )
+
+        if not calibrations:
+            raise CalibrationError(
+                "LSD2 requires at least one calibration point (a root or internal "
+                "node age constraint) to infer absolute dates."
+            )
+
+        tree_file = self.work_dir / "input_tree.nwk"
+        self._write_lsd2_tree(tree, tree_file)
+        constraints_file = self.work_dir / "constraints.date"
+
+        self._root_age_cal = None
+        root_cals = [c for c in calibrations if c.is_root_node]
+        if len(root_cals) > 1:
+            dropped = ", ".join(
+                str(c.name) for c in root_cals[1:] if getattr(c, "name", None)
+            )
+            self.logger.warning(
+                f"LSD2: {len(root_cals)} root calibrations given; only "
+                f"'{root_cals[0].name}' is written and the rest "
+                f"({dropped or 'unnamed'}) are ignored."
+            )
+
+        tips, numeric, _undated = self._resolve_tip_dates(tree)
+        lines: List[str] = [
+            f"{self._mapped_tip(tip)}\t{numeric.get(tip, 0)}" for tip in tips
+        ]
+        written = 0
+
+        if root_cals:
+            root_cal = root_cals[0]
+            self._root_age_cal = root_cal
+            value_str = self._standalone_constraint_value(
+                root_cal.age_constraint, root_cal.name
+            )
+            rt1, rt2 = self._get_root_representative_leaves(tree)
+            rt1, rt2 = self._mapped_tip(rt1), self._mapped_tip(rt2)
+            lines.append(f"mrca({rt1},{rt2}) {value_str}")
+            written += 1
+
+        for cal in calibrations:
+            if cal.is_root_node:
+                continue
+            if not cal.mrca_leaf_pair:
+                self.logger.warning(
+                    f"Skipping calibration '{cal.name}' in LSD2: no mrca_leaf_pair"
+                )
+                continue
+            value_str = self._standalone_constraint_value(cal.age_constraint, cal.name)
+            tips_str = ",".join(self._mapped_tip(str(t)) for t in cal.mrca_leaf_pair)
+            lines.append(f"mrca({tips_str}) {value_str}")
+            written += 1
+
+        if written == 0:
+            raise CalibrationError(
+                "LSD2: no valid calibrations written. "
+                "Check that each calibration has an age constraint and a "
+                "mrca_leaf_pair (two representative leaves per MRCA node)."
+            )
+
+        with safe_writer(constraints_file) as f:
+            f.write(f"{len(lines)}\n")
+            for line in lines:
+                f.write(f"{line}\n")
+
+        self._input_files = {
+            "tree": tree_file,
+            "constraints": constraints_file,
+        }
+        if self._alignment_path is not None:
+            self._input_files["alignment"] = self._alignment_path
+
+        self.logger.info(
+            f"Generated standalone lsd2 date file: {constraints_file} "
+            f"({len(lines)} date entries, {written} node constraint(s))"
+        )
+        return self._input_files
+
     def execute(self) -> bool:
-        """执行 LSD2 分析"""
+        """执行 LSD2 分析（按实际后端分派）。"""
+        if self._backend == "lsd2":
+            return self._execute_standalone()
+        return self._execute_iqtree()
+
+    def _execute_iqtree(self) -> bool:
+        """使用 IQ-TREE2 ``--date`` 集成通路执行 LSD2 分析。"""
         tree_file = self._input_files["tree"]
         constraints_file = self._input_files["constraints"]
         alignment_path = self._input_files.get("alignment")
@@ -656,6 +1010,14 @@ class LSD2Method(DatingMethod[LSD2Config]):
             "lsd2_run",
         ]
 
+        # --clock-sd / --date-outlier are IQ-TREE's own --date options. They
+        # were accepted by the config/CLI but never forwarded, so the documented
+        # knobs had no effect. Forward them now (date_options still comes last,
+        # so an explicit override there wins).
+        cmd += ["--clock-sd", str(self.config.clock_sd)]
+        date_outlier = getattr(self.config, "date_outlier", None)
+        if date_outlier is not None and str(date_outlier).strip():
+            cmd += ["--date-outlier", str(date_outlier).strip()]
         if self.config.date_options:
             cmd += shlex.split(self.config.date_options)
 
@@ -673,14 +1035,166 @@ class LSD2Method(DatingMethod[LSD2Config]):
                 f"LSD2 execution failed (returncode={result.returncode}): {result.stderr}"
             )
 
-        # 输出文件在 work_dir/lsd2_run.timetree.nex/.wk/.ld
-        self._input_files["timetree_nex"] = self.work_dir / "lsd2_run.timetree.nex"
-        self._input_files["timetree_nwk"] = self.work_dir / "lsd2_run.timetree.nwk"
-        self._input_files["timetree_lsd"] = self.work_dir / "lsd2_run.timetree.lsd"
+        # 输出文件在 work_dir/lsd2_run.timetree.nex/.nwk/.lsd
+        timetree_nex = self.work_dir / "lsd2_run.timetree.nex"
+        timetree_nwk = self.work_dir / "lsd2_run.timetree.nwk"
+        timetree_lsd = self.work_dir / "lsd2_run.timetree.lsd"
+        if not timetree_nex.exists():
+            tail = "\n".join((result.stdout or "").splitlines()[-15:])
+            raise ExecutionError(
+                "IQ-TREE finished without producing a time tree "
+                f"({timetree_nex.name}). Some IQ-TREE builds (notably 3.0.x) "
+                "accept --date but silently run plain tree reconstruction instead "
+                "of LSD dating. Upgrade IQ-TREE (>= 3.1.x) or use the standalone "
+                "LSD2 backend (backend=lsd2).\n--- IQ-TREE output tail ---\n" + tail
+            )
+        self._input_files["timetree_nex"] = timetree_nex
+        self._input_files["timetree_nwk"] = timetree_nwk
+        self._input_files["timetree_lsd"] = timetree_lsd
         self._input_files["log_file"] = self.work_dir / "lsd2_run.log"
 
         self.logger.success("LSD2 execution completed")
         return True
+
+    def _resolve_sequence_length(self, alignment_path: Optional[Path]) -> int:
+        """为独立 lsd2 的 ``-s`` 确定序列长度。"""
+        if self.config.sequence_length:
+            return int(self.config.sequence_length)
+        if alignment_path and Path(alignment_path).exists():
+            try:
+                from ..infrastructure import AlignmentMetadataExtractor
+
+                metadata = AlignmentMetadataExtractor().extract(Path(alignment_path))
+                length = int(getattr(metadata, "sequence_length", 0) or 0)
+                if length > 0:
+                    return length
+            except Exception as e:
+                self.logger.warning(
+                    f"LSD2 standalone: could not read sequence length from "
+                    f"alignment ({e}); assuming 1000."
+                )
+        msg = (
+            "LSD2 standalone: no alignment or lsd2.sequence_length provided; "
+            "assuming sequence length = 1000. This value is passed via `-s` and "
+            "scales rate/variance estimates and the short-branch collapsing "
+            "threshold. Provide an alignment or set sequence_length for reproducible "
+            "results."
+        )
+        self.logger.warning(msg, category=SemanticDegradationWarning)
+        self._warnings.append(SemanticDegradationWarning(msg))
+        return 1000
+
+    def _execute_standalone(self) -> bool:
+        """使用原版独立 lsd2 二进制执行分析。"""
+        tree_file = self._input_files["tree"]
+        constraints_file = self._input_files["constraints"]
+        alignment_path = self._input_files.get("alignment") or self._alignment_path
+        seq_len = self._resolve_sequence_length(alignment_path)
+
+        out_prefix = "lsd2_run"
+        extra_options = (
+            shlex.split(self.config.lsd2_options) if self.config.lsd2_options else []
+        )
+        cmd = [
+            self._get_executable(),
+            "-i",
+            tree_file.name,
+            "-d",
+            constraints_file.name,
+            "-s",
+            str(seq_len),
+            "-o",
+            out_prefix,
+        ]
+        # Standard LSD2 refuses an unrooted input tree unless asked to estimate
+        # the root (-r a).  The IQ-TREE backend always passes "-r a"; mirror that
+        # for unrooted trees here while leaving rooted trees untouched.
+        if not getattr(self, "_tree_is_rooted", True) and "-r" not in extra_options:
+            cmd += ["-r", "a"]
+        cmd += extra_options
+
+        self.logger.info(f"Executing: {' '.join(cmd)} ...")
+        runner = ProcessRunner(
+            cwd=self.work_dir, timeout=self.common_config.timeout or 7200
+        )
+        started = time.monotonic()
+        result = runner.run(cmd)
+        self._execution_seconds = time.monotonic() - started
+
+        log_path = self.work_dir / "lsd2_run.log"
+        with safe_writer(log_path) as f:
+            f.write(result.stdout or "")
+            if result.stderr:
+                f.write("\n--- stderr ---\n")
+                f.write(result.stderr)
+
+        if result.returncode != 0:
+            tail = "\n".join((result.stdout or "").splitlines()[-20:])
+            raise ExecutionError(
+                f"LSD2 standalone execution failed (returncode={result.returncode}). "
+                f"Command: {' '.join(cmd)}\n--- last output ---\n{tail}\n"
+                f"--- stderr ---\n{result.stderr}"
+            )
+
+        result_file = self.work_dir / out_prefix
+        nex_file = self.work_dir / f"{out_prefix}.date.nexus"
+        nwk_file = self.work_dir / f"{out_prefix}.nwk"
+        if not nex_file.exists() or not result_file.exists():
+            raise ExecutionError(
+                "LSD2 standalone finished without producing the expected output "
+                f"files ({nex_file.name}, {result_file.name}). "
+                f"Check {log_path} for details."
+            )
+
+        result_text = result_file.read_text(errors="replace")
+        if "not enough input date information" in result_text.lower():
+            msg = (
+                "LSD2 standalone: the dating problem is underdetermined (LSD2 "
+                "reported 'not enough input date information'); the reported node "
+                "dates are the average of lower/upper solutions and depend on the "
+                "arbitrary rate scaling. Add more calibrations for a unique solution."
+            )
+            self.logger.warning(msg, category=SemanticDegradationWarning)
+            self._warnings.append(SemanticDegradationWarning(msg))
+
+        self._input_files["result"] = result_file
+        self._input_files["timetree_nex"] = nex_file
+        self._input_files["timetree_nwk"] = nwk_file
+        self._input_files["log_file"] = log_path
+
+        self.logger.success("LSD2 standalone execution completed")
+        return True
+
+    @staticmethod
+    def _extract_tree_newick(text: str) -> str:
+        """从 NEXUS 树文件文本中取出 Newick 字符串（含 ``[&date=...]`` 注解）。
+
+        独立 lsd2 的 ``.date.nexus`` 是 ``#NEXUS / Begin trees; tree 1 = (...);``
+        形式；直接作为 ``dated_tree_newick`` 交给下游会让"newick"字段变成 NEXUS。
+        若文本本身就是 Newick（旧 IQ-TREE 中间文件/测试夹具），原样返回。
+        """
+        stripped = text.strip()
+        if not stripped:
+            return stripped
+        lowered = stripped.lower()
+        if stripped.startswith("#NEXUS") or "begin trees" in lowered:
+            match = re.search(r"tree\s+[^\s=]+\s*=\s*", stripped, re.IGNORECASE)
+            if match:
+                start = stripped.find("(", match.end())
+                if start != -1:
+                    depth = 0
+                    for i in range(start, len(stripped)):
+                        ch = stripped[i]
+                        if ch == "(":
+                            depth += 1
+                        elif ch == ")":
+                            depth -= 1
+                            if depth == 0:
+                                semi = stripped.find(";", i)
+                                if semi != -1:
+                                    return stripped[start : semi + 1].strip()
+                                return stripped[start:].strip()
+        return stripped
 
     def parse_results(self) -> DatingResult:
         """解析 LSD2 输出
@@ -688,7 +1202,8 @@ class LSD2Method(DatingMethod[LSD2Config]):
         LSD2/IQ-TREE2 输出的时间树是 chronogram：根节点年龄 = 0，向叶节点方向递增，
         年龄编码在分支长度的累加中。IQ-TREE2 同时在每个节点的 ``[&date="..."]``
         注解中直接写入该节点的绝对时间（负值表示距今，即 ``date = 根年龄 −
-        distance_from_root``）。
+        distance_from_root``）。原版独立 lsd2 的 ``<prefix>.date.nexus`` 以同样
+        的 ``[&date="..."]`` 注解给出节点时间（tips=0，内部节点为负的 Ma 值）。
 
         解析按以下优先级：
         1. 主路径：全树解析 ``[&date=...]`` 注解（每节点都有），直接得到节点时间（取
@@ -717,7 +1232,8 @@ class LSD2Method(DatingMethod[LSD2Config]):
             raise ResultParsingError("LSD2 timetree output not found")
 
         with open(source_path) as f:
-            dated_tree_newick = f.read().strip()
+            raw_tree_text = f.read().strip()
+        dated_tree_newick = self._extract_tree_newick(raw_tree_text)
 
         # ------------------------------------------------------------------
         # 主路径：全树解析 [&date=...] 注解。IQ-TREE2 默认 .timetree.nex 的每
@@ -758,13 +1274,16 @@ class LSD2Method(DatingMethod[LSD2Config]):
                         continue
                     if not cal.mrca_leaf_pair:
                         continue
+                    pair = self._mapped_pair(cal.mrca_leaf_pair)
+                    if pair is None:
+                        continue
                     taxa = []
-                    for tip_name in cal.mrca_leaf_pair:
+                    for tip_name in pair:
                         taxon = chronogram.taxon_namespace.get_taxon(tip_name)
                         if taxon is None:
                             break
                         taxa.append(taxon)
-                    if len(taxa) == len(cal.mrca_leaf_pair):
+                    if len(taxa) == len(pair):
                         try:
                             mrca = chronogram.mrca(taxa=taxa)
                             if mrca is not None:
@@ -850,7 +1369,7 @@ class LSD2Method(DatingMethod[LSD2Config]):
                         preserve_underscores=True,
                     )
                     node_ages = self._extract_chronogram_ages(
-                        chronogram, self._calibrations, unit_factor=1.0
+                        chronogram, self._mapped_calibrations(), unit_factor=1.0
                     )
                     if node_ages:
                         break
@@ -866,6 +1385,16 @@ class LSD2Method(DatingMethod[LSD2Config]):
             self.logger.warning(
                 "LSD2: parsed a timetree but extracted no node ages. "
                 "The chronogram may have tip-name mismatches with calibrations."
+            )
+
+        reverse_map = {
+            safe: original
+            for original, safe in (getattr(self, "_tip_name_map", None) or {}).items()
+            if safe != original
+        }
+        if reverse_map:
+            dated_tree_newick = replace_leaf_labels_in_newick(
+                dated_tree_newick, reverse_map
             )
 
         result = DatingResult(

@@ -18,7 +18,6 @@ if TYPE_CHECKING:
 
 from ..core import DatingMethod, DatingMethodRegistry
 from ..core.exceptions import (
-    EnvironmentWarning,
     ExecutionError,
     ResultParsingError,
     SemanticDegradationWarning,
@@ -102,10 +101,35 @@ class R8sPyr8sMethod(DatingMethod[R8sConfig]):
         return path if path else self.config.r8s_bin
 
     def validate_environment(self) -> bool:
-        """检测 r8s/pyr8s 是否可用"""
-        # 检查是否为 pyr8s
+        """检测 r8s/pyr8s 是否可用。
+
+        An explicitly configured r8s binary (``software_paths.r8s_bin`` or a
+        non-default ``software.r8s.r8s_bin``) takes precedence over the pyr8s
+        Python package; without an explicit binary the documented default
+        remains "use pyr8s when importable, else the r8s binary".
+        """
         import importlib.util
 
+        runner = ProcessRunner()
+        executable = self._get_executable()
+        explicit_binary = bool(self.get_software_path("r8s_bin")) or (
+            getattr(self.config, "r8s_bin", "r8s") != "r8s"
+        )
+
+        if explicit_binary and runner.check_executable(executable):
+            version = self._probe_r8s_version(runner, executable)
+            self.software_version = version or f"r8s binary {executable}"
+            self.logger.info(
+                f"Detected r8s (explicitly configured): "
+                f"{version or 'unknown version'} (backend=r8s binary, "
+                f"executable={executable})"
+            )
+            self._is_pyr8s = False
+            self._use_api = False
+            self._normalize_original_r8s_settings()
+            return True
+
+        # 检查是否为 pyr8s
         if importlib.util.find_spec("pyr8s") is not None:
             try:
                 from pyr8s.core import RateAnalysis  # noqa: F401
@@ -121,8 +145,7 @@ class R8sPyr8sMethod(DatingMethod[R8sConfig]):
                 if self.config.method.upper() != "NPRS":
                     self.logger.warning(
                         f"pyr8s only supports NPRS algorithm. "
-                        f"Ignoring '{self.config.method}' setting and using NPRS.",
-                        category=EnvironmentWarning,
+                        f"Ignoring '{self.config.method}' setting and using NPRS."
                     )
                     self.config.method = "NPRS"
 
@@ -131,18 +154,74 @@ class R8sPyr8sMethod(DatingMethod[R8sConfig]):
                 pass
 
         # 检查是否为原版 r8s
-        runner = ProcessRunner()
-        executable = self._get_executable()
         available = runner.check_executable(executable)
 
         if available:
-            version = runner.get_version(executable, "-v")
+            version = self._probe_r8s_version(runner, executable)
             self.software_version = version or f"r8s binary {executable}"
-            self.logger.info(f"Detected r8s: {version or 'unknown version'}")
+            self.logger.info(
+                f"Detected r8s: {version or 'unknown version'} "
+                f"(backend=r8s binary, executable={executable})"
+            )
+            self._normalize_original_r8s_settings()
         else:
-            self.logger.warning(f"r8s/pyr8s not found: {executable}")
+            if explicit_binary:
+                self.logger.warning(
+                    f"Configured r8s executable not found: {executable}"
+                )
+            else:
+                self.logger.warning(f"r8s/pyr8s not found: {executable}")
 
         return available
+
+    def _probe_r8s_version(
+        self, runner: ProcessRunner, executable: str
+    ) -> Optional[str]:
+        """非交互式读取原版 r8s 版本号。
+
+        r8s 的 ``-v`` 在未给 ``-b`` 时会进入交互式 shell；stdin 接 /dev/null 时
+        旧调用会空转到超时并返回 None。``-v -b`` 只打印版本并立即退出（r8s 1.81
+        的 main 恒返回 1，因此按 {0, 1} 接受）。
+        """
+        try:
+            result = runner.run([executable, "-v", "-b"], expected_returncodes={0, 1})
+            stdout = getattr(result, "stdout", "")
+            if isinstance(stdout, str):
+                for line in stdout.splitlines():
+                    if line.strip():
+                        return line.strip()
+        except Exception as e:
+            self.logger.debug(f"r8s non-interactive version probe failed: {e}")
+        # 兼容旧测试的 mock runner（只配置了 get_version）
+        return runner.get_version(executable, "-v")
+
+    def _normalize_original_r8s_settings(self) -> None:
+        """把原版 r8s 1.81 不支持的配置回退到可用值并显式告警。
+
+        r8s 1.81 移除了 NPRS 与除 TN 外的优化算法：``method=NPRS`` 会直接
+        ``!FATAL ERROR! Only method=LF or PL currently allowed``。配置默认值
+        历史上是 NPRS（为 pyr8s 保留），若不在原版路径上归一，默认配置必然失败。
+        """
+        if self._is_pyr8s:
+            return
+        method = (self.config.method or "").upper()
+        if method not in {"LF", "PL"}:
+            self.logger.warning(
+                f"Original r8s 1.81 only supports method=LF or method=PL "
+                f"(got '{self.config.method}', NPRS was removed in r8s 1.81). "
+                "Falling back to method=PL."
+            )
+            self.config.method = "PL"
+        if (self.config.algorithm or "").upper() != "TN":
+            self.logger.warning(
+                f"Original r8s 1.81 only supports algorithm=TN "
+                f"(got '{self.config.algorithm}'). Falling back to algorithm=TN."
+            )
+            self.config.algorithm = "TN"
+
+        # 能力披露：r8s 1.81 的 LF/PL 不是 NP 优化，区间约束的满足程度可能
+        # 与平滑先验冲突；这里不预判，只在解析后由 _verify_requested_constraints
+        # 逐条核对并写进结果警告。
 
     def prepare_inputs(
         self,
@@ -161,6 +240,8 @@ class R8sPyr8sMethod(DatingMethod[R8sConfig]):
         self._calibrations = calibrations
         #: 每次运行重新收集结果级警告，避免复用实例时上一次的降级记录串进本次结果
         self._warnings = []
+        if not self._is_pyr8s:
+            self._normalize_original_r8s_settings()
         self._warn_pyr8s_advisory_ranges(calibrations)
 
         # 序列长度
@@ -305,11 +386,36 @@ class R8sPyr8sMethod(DatingMethod[R8sConfig]):
     def _get_root_representative_leaves(
         self, tree: PhylogeneticTree, name_map: Dict[str, str]
     ) -> Tuple[str, str]:
-        """从根节点的两个子树各取一片叶子"""
+        """从根节点的两个子树各取一片叶子（dendropy 优先，ete3 回退）。"""
+        newick = strip_leading_newick_comments(tree.newick)
+        try:
+            from dendropy import Tree as _DendropyTree
+
+            parsed = _DendropyTree.get(
+                data=newick, schema="newick", preserve_underscores=True
+            )
+            children = list(parsed.seed_node.child_nodes())
+            if len(children) < 2:
+                raise ValueError(f"root has only {len(children)} child node(s)")
+            leaves = []
+            for ch in children[:2]:
+                leaf = next(ch.leaf_iter(), None)
+                label = (
+                    str(leaf.taxon.label)
+                    if leaf is not None and leaf.taxon is not None
+                    else None
+                )
+                if label is not None:
+                    leaves.append(name_map.get(label, self._sanitize_name(label)))
+            if len(leaves) == 2:
+                return leaves[0], leaves[1]
+        except Exception as e:
+            self.logger.debug(f"dendropy root-split lookup failed: {e}")
+
         try:
             from ete3 import Tree
 
-            et = Tree(strip_leading_newick_comments(tree.newick), format=1)
+            et = Tree(newick, format=1)
             root = et.get_tree_root()
             children = [ch for ch in root.children if not ch.is_leaf()]
             if len(children) < 2:
@@ -530,10 +636,17 @@ class R8sPyr8sMethod(DatingMethod[R8sConfig]):
             cwd=self.work_dir, timeout=self.common_config.timeout or 3600
         )
         start_time = time.time()
-        result = runner.run(cmd)
+        # r8s 1.81 的 main() 无论成功失败都返回 1（源码 main.c 固定 `return 1`），
+        # 不能按 returncode!=0 判失败；真正的失败以输出中的 !FATAL ERROR! 标记，
+        # 以及 parse_results 拿不到可解析的 chrono_description 树为准。
+        result = runner.run(cmd, expected_returncodes={0, 1})
         self._input_files["execution_time"] = time.time() - start_time
 
-        if result.returncode != 0:
+        combined_output = f"{result.stdout or ''}\n{result.stderr or ''}"
+        if "FATAL ERROR" in combined_output.upper():
+            tail = "\n".join(combined_output.splitlines()[-30:])
+            raise ExecutionError(f"r8s execution failed (FATAL ERROR):\n{tail}")
+        if result.returncode not in (0, 1):
             raise ExecutionError(
                 f"r8s execution failed (returncode={result.returncode}): {result.stderr}"
             )
@@ -541,7 +654,7 @@ class R8sPyr8sMethod(DatingMethod[R8sConfig]):
         # 保存输出
         output_path = self.work_dir / "r8s_output.txt"
         with safe_writer(output_path) as f:
-            f.write(result.stdout)
+            f.write(result.stdout or "")
 
         self._input_files["output"] = output_path
         self.logger.success("r8s execution completed")
@@ -908,41 +1021,62 @@ class R8sPyr8sMethod(DatingMethod[R8sConfig]):
     def _parse_showage_named_ages(self, content: str) -> Dict[str, NodeAgeEstimate]:
         """按"整字段名 -> 年龄"列对齐解析 r8s `showage shownamed=yes` 表（B-25 回退）。
 
-        仅当某行第一个字段与校准点名完全相等（不做子串匹配）时命中；年龄取该行中唯一
+        兼容两种输出排版：
+        - r8s 1.81：``[**]  Homininae  9.00``（首字段为 ``[**]`` 标记，第二字段为名）
+        - 旧版/其他排版：``Homininae  ...  9.00``（首字段直接为名）
+
+        仅当名称字段与校准点名（或其安全短名）完全相等时命中；年龄取该行中唯一
         的纯十进制数值列。同一名字命中多行且年龄不一致时 raise，绝不"最后写入者胜出"。
         """
         node_ages: Dict[str, NodeAgeEstimate] = {}
         cal_names = {c.name for c in self._calibrations if c.name}
         if not cal_names:
             return node_ages
+        sanitized_to_original = {self._sanitize_name(name): name for name in cal_names}
 
         for raw in content.splitlines():
             line = raw.strip()
             if not line:
                 continue
             fields = line.split()
-            name = fields[0]
-            if name not in cal_names:
+            # r8s 1.81 的 showage 行以 [**] / [*] 状态标记开头
+            if fields and re.fullmatch(r"\[\*+\]", fields[0]):
+                if len(fields) < 2:
+                    continue
+                name = fields[1]
+                value_fields = fields[2:]
+            else:
+                name = fields[0]
+                value_fields = fields[1:]
+            matched_name = (
+                name if name in cal_names else sanitized_to_original.get(name)
+            )
+            if matched_name is None:
                 continue
             age_values = sorted(
-                {round(float(t), 9) for t in fields[1:] if self._PLAIN_AGE.match(t)}
+                {round(float(t), 9) for t in value_fields if self._PLAIN_AGE.match(t)}
             )
             if not age_values:
                 continue
             if len(age_values) > 1:
                 raise ResultParsingError(
-                    f"r8s showage: calibration '{name}' row matched multiple "
+                    f"r8s showage: calibration '{matched_name}' row matched multiple "
                     f"conflicting age columns {age_values}; refusing to guess."
                 )
             value = age_values[0]
             # 同一名字命中多行且年龄不一致：raise，绝不"最后写入者胜出"（B-25）。
-            if name in node_ages and abs(node_ages[name].mean_age - value) > 1e-9:
+            if (
+                matched_name in node_ages
+                and abs(node_ages[matched_name].mean_age - value) > 1e-9
+            ):
                 raise ResultParsingError(
-                    f"r8s showage: calibration '{name}' matched conflicting ages "
-                    f"{node_ages[name].mean_age} and {value} across rows; the r8s "
+                    f"r8s showage: calibration '{matched_name}' matched conflicting ages "
+                    f"{node_ages[matched_name].mean_age} and {value} across rows; the r8s "
                     f"output format may have changed. Refusing to guess."
                 )
-            node_ages[name] = NodeAgeEstimate(mean_age=value, ci_type=CIType.NONE)
+            node_ages[matched_name] = NodeAgeEstimate(
+                mean_age=value, ci_type=CIType.NONE
+            )
         return node_ages
 
     def _validate_node_ages(self, node_ages: Dict[str, NodeAgeEstimate]) -> None:
@@ -972,11 +1106,10 @@ class R8sPyr8sMethod(DatingMethod[R8sConfig]):
         """将输出树中的短名叶节点替换回原始全名，并校正内部校准节点标签。
 
         prepare_inputs 阶段使用 `_tip_name_map` 把原始全名映射为 ≤30 字符的
-        安全短名；本方法建立反向映射，通过 ETE3 解析树并替换叶节点标签。
-        此外，pyr8s 可能把内部校准名中的 '-' 替换为 '_'，这里用校准点原始名称
-        重新标注 MRCA 节点，保证输出标签与输入配置一致。
-        pyr8s API 输出可能以 `[&R] ` 开头，ETE3 format=1 无法直接解析该前缀，
-        因此先临时移除、处理完成后再加回。
+        安全短名；本方法建立反向映射，替换叶节点标签并用校准点原始名称重新
+        标注 MRCA 节点。dendropy 是项目核心依赖（ete3 在 Python>=3.13 上因
+        `cgi` 移除而不可用），因此优先走 dendropy，失败再回退 ete3。
+        pyr8s API 输出可能以 `[&R] ` 开头，解析前先临时移除。
         """
         tip_name_map = getattr(self, "_tip_name_map", None)
         if not tip_name_map:
@@ -984,13 +1117,65 @@ class R8sPyr8sMethod(DatingMethod[R8sConfig]):
 
         reverse_mapping = {short: full for full, short in tip_name_map.items()}
 
-        # pyr8s 输出可能以 [&R] 标记有根树，ETE3 format=1 不支持，先临时移除
         rooted_prefix = "[\u0026R] "
         prefix = ""
         tree_text = newick
         if tree_text.startswith(rooted_prefix):
             prefix = rooted_prefix
             tree_text = tree_text[len(rooted_prefix) :]
+
+        # 主路径：dendropy（项目必装依赖）
+        try:
+            from dendropy import Tree
+
+            tree = Tree.get(data=tree_text, schema="newick", preserve_underscores=True)
+            # dendropy 默认按无根树处理：在其上调用 mrca() 会隐式把根移到 MRCA
+            # 节点，改变 seed_node 并合并根的两条边（实测 r8s chrono 树 Root
+            # 年龄被算成 112.9 而非 103.09）。必须先声明有根。
+            tree.is_rooted = True
+            for leaf in tree.leaf_node_iter():
+                if leaf.taxon is None:
+                    continue
+                full_name = reverse_mapping.get(str(leaf.taxon.label))
+                if full_name:
+                    leaf.taxon.label = full_name
+
+            for cal in getattr(self, "_calibrations", []):
+                if not cal.name:
+                    continue
+                if cal.is_root_node:
+                    tree.seed_node.label = cal.name
+                    continue
+                pair = cal.mrca_leaf_pair
+                if not pair or len(pair) < 2:
+                    continue
+                taxa = []
+                for tip in pair:
+                    taxon = tree.taxon_namespace.get_taxon(tip)
+                    if taxon is None:
+                        taxon = tree.taxon_namespace.get_taxon(self._sanitize_name(tip))
+                    if taxon is None:
+                        break
+                    taxa.append(taxon)
+                if len(taxa) != len(pair):
+                    continue
+                try:
+                    mrca = tree.mrca(taxa=taxa)
+                    if mrca is not None and not mrca.is_leaf():
+                        mrca.label = cal.name
+                except Exception:
+                    pass
+
+            restored: str = str(
+                tree.as_string(
+                    schema="newick",
+                    suppress_rooting=True,
+                    unquoted_underscores=True,
+                ).strip()
+            )
+            return prefix + restored if prefix else restored
+        except Exception as e:
+            self.logger.debug(f"dendropy leaf-name restoration failed: {e}")
 
         try:
             from ete3 import Tree
@@ -1018,8 +1203,8 @@ class R8sPyr8sMethod(DatingMethod[R8sConfig]):
                 except Exception:
                     pass
 
-            restored: str = tree.write(format=1)
-            return prefix + restored if prefix else restored
+            ete_restored: str = str(tree.write(format=1))
+            return prefix + ete_restored if prefix else ete_restored
         except ImportError:
             self.logger.warning("ETE3 not available, cannot restore r8s leaf names")
             return newick

@@ -123,6 +123,7 @@ class TreePLMethod(DatingMethod[TreePLConfig]):
         self._tree_modified: bool = False  # 标记是否修改了分支长度
         self._original_tree: Optional[PhylogeneticTree] = None
         self._actual_multiplier: float = 1.0  # 实际使用的分支长度乘数
+        self._resolved_treepl_bin: Optional[str] = None
         self._warnings: List[Any] = (
             []
         )  # 收集需要写入 DatingResult/runtime_metadata 的警告
@@ -152,6 +153,8 @@ class TreePLMethod(DatingMethod[TreePLConfig]):
 
     def _get_executable(self) -> str:
         """获取 treePL 可执行文件路径，优先使用 software_paths 自定义路径。"""
+        if self._resolved_treepl_bin:
+            return self._resolved_treepl_bin
         path = self.get_software_path("treepl_bin")
         return path if path else self.config.treepl_bin
 
@@ -176,6 +179,13 @@ class TreePLMethod(DatingMethod[TreePLConfig]):
         runner = ProcessRunner()
         executable = self._get_executable()
         available = runner.check_executable(executable)
+        if not available and not any(sep in executable for sep in ("/", "\\")):
+            for alias in ("treePL", "treepl"):
+                if alias != executable and runner.check_executable(alias):
+                    executable = alias
+                    self._resolved_treepl_bin = alias
+                    available = True
+                    break
 
         if available:
             version = runner.get_version(executable, "--version")
@@ -383,44 +393,48 @@ class TreePLMethod(DatingMethod[TreePLConfig]):
         return tree
 
     def _extract_branch_lengths(self, tree: PhylogeneticTree) -> List[float]:
-        """提取树中所有分支长度"""
-        lengths = []
+        """提取树中所有分支长度（dendropy，不依赖 ete3）。"""
         try:
-            from ete3 import Tree
+            from dendropy import Tree as _DendropyTree
 
-            ete_tree = Tree(strip_leading_newick_comments(tree.newick), format=1)
-
-            for node in ete_tree.traverse():
-                if node.dist is not None and node.dist > 0:
-                    lengths.append(node.dist)
-
+            parsed = _DendropyTree.get(
+                data=strip_leading_newick_comments(tree.newick),
+                schema="newick",
+                preserve_underscores=True,
+            )
+            lengths = [
+                float(edge.length)
+                for edge in parsed.preorder_edge_iter()
+                if edge.length is not None and float(edge.length) > 0
+            ]
             return lengths
-        except ImportError:
-            self.logger.warning("ETE3 not available for branch length extraction")
+        except Exception as e:
+            self.logger.warning(f"Could not extract branch lengths: {e}")
             return []
 
     def _multiply_branch_lengths(
         self, tree: PhylogeneticTree, multiplier: float
     ) -> PhylogeneticTree:
-        """将所有分支长度乘以指定因子"""
+        """将所有分支长度乘以指定因子（dendropy，不依赖 ete3）。"""
         try:
-            from ete3 import Tree
+            from dendropy import Tree as _DendropyTree
 
-            # 复制树
-            ete_tree = Tree(strip_leading_newick_comments(tree.newick), format=1)
-
-            # 修改所有分支长度
-            for node in ete_tree.traverse():
-                if node.dist is not None:
-                    node.dist *= multiplier
-
-            # 写出新的 Newick
-            new_newick = ete_tree.write(format=5)  # format=5: 保留分支长度
-
+            parsed = _DendropyTree.get(
+                data=strip_leading_newick_comments(tree.newick),
+                schema="newick",
+                preserve_underscores=True,
+            )
+            for edge in parsed.preorder_edge_iter():
+                if edge.length is not None:
+                    edge.length = float(edge.length) * multiplier
+            new_newick = parsed.as_string(
+                schema="newick",
+                suppress_rooting=True,
+                unquoted_underscores=True,
+            ).strip()
             return PhylogeneticTree.from_newick(new_newick)
-
-        except ImportError:
-            self.logger.warning("ETE3 not available, cannot modify branch lengths")
+        except Exception as e:
+            self.logger.warning(f"Could not modify branch lengths: {e}")
             return tree
 
     def _write_common_params(self, f: TextIO, tree_file: Path) -> None:
@@ -1573,6 +1587,17 @@ class TreePLMethod(DatingMethod[TreePLConfig]):
 
         return warnings
 
+    @staticmethod
+    def _taxon_lookup(tree: Any) -> Dict[str, Any]:
+        """Map current leaf labels -> dendropy Taxon objects."""
+        lookup: Dict[str, Any] = {}
+        for leaf in tree.leaf_node_iter():
+            if leaf.taxon is None:
+                continue
+            label = str(leaf.taxon.label)
+            lookup.setdefault(label, leaf.taxon)
+        return lookup
+
     def _restore_tree_labels(self, newick: str) -> str:
         """恢复 treePL 输出树的原始叶节点名和内部校准节点标签。
 
@@ -1582,59 +1607,71 @@ class TreePLMethod(DatingMethod[TreePLConfig]):
           2) 再用原始全名（cal.mrca_leaf_pair）为各校准 MRCA 节点添加标签。
         顺序不可颠倒：一旦叶节点仍为短名，用全名定位 MRCA 会失败。
         """
-        name_mapping = getattr(self, "_name_mapping", None)
-        if not name_mapping:
-            # 没有做过短名映射，只需重新标注内部节点
-            return self._annotate_internal_nodes(newick, reverse_mapping=None)
-
-        # 短名 -> 全名
+        name_mapping = getattr(self, "_name_mapping", None) or {}
         reverse_mapping = {short: full for full, short in name_mapping.items()}
 
         try:
-            from ete3 import Tree
+            from dendropy import Tree as _DendropyTree
 
-            tree = Tree(strip_leading_newick_comments(newick), format=1)
-
-            # 1. 先恢复叶节点名（必须在标注内部节点之前）
-            for leaf in tree.get_leaves():
-                full_name = reverse_mapping.get(leaf.name)
+            tree = _DendropyTree.get(
+                data=strip_leading_newick_comments(newick),
+                schema="newick",
+                preserve_underscores=True,
+            )
+            tree.is_rooted = True
+            # 1. 先恢复叶节点名
+            for leaf in tree.leaf_node_iter():
+                if leaf.taxon is None:
+                    continue
+                full_name = reverse_mapping.get(str(leaf.taxon.label))
                 if full_name:
-                    leaf.name = full_name
+                    leaf.taxon.label = full_name
 
             # 2. 再用原始全名重新标注内部校准节点
+            lookup = self._taxon_lookup(tree)
+            root_name = None
             for cal in self._calibrations:
                 if not cal.name:
                     continue
                 if cal.is_root_node:
-                    tree.name = cal.name
+                    tree.seed_node.label = cal.name
+                    root_name = cal.name
                     continue
-                if not cal.mrca_leaf_pair or len(cal.mrca_leaf_pair) < 2:
+                pair = cal.mrca_leaf_pair
+                if not pair or len(pair) < 2:
                     continue
-                tip1, tip2 = cal.mrca_leaf_pair
+                taxa = []
+                for tip in pair:
+                    taxon = lookup.get(str(tip)) or lookup.get(
+                        self._sanitize_name(str(tip))
+                    )
+                    if taxon is None:
+                        break
+                    taxa.append(taxon)
+                if len(taxa) != len(pair):
+                    continue
                 try:
-                    ancestor = tree.get_common_ancestor(tip1, tip2)
-                    ancestor.name = cal.name
+                    ancestor = tree.mrca(taxa=taxa)
+                    if ancestor is not None and not ancestor.is_leaf():
+                        ancestor.label = cal.name
                 except Exception as e:
                     self.logger.debug(
                         f"Could not annotate calibration node '{cal.name}' in treePL output: {e}"
                     )
 
-            # 确保根节点标签被写入 Newick（ETE3 默认会丢弃根节点名）
-            root_name = None
-            for cal in self._calibrations:
-                if cal.is_root_node:
-                    root_name = cal.name
-                    break
-            newick_out: str = tree.write(format=1)
+            restored: str = str(
+                tree.as_string(
+                    schema="newick",
+                    suppress_rooting=True,
+                    unquoted_underscores=True,
+                ).strip()
+            )
             if root_name:
-                newick_out = self._ensure_root_label_in_newick(newick_out, root_name)
-            return newick_out
-        except ImportError:
-            self.logger.warning("ETE3 not available, cannot restore treePL tree labels")
-            return self._annotate_internal_nodes(newick, reverse_mapping)
+                restored = self._ensure_root_label_in_newick(restored, root_name)
+            return restored
         except Exception as e:
             self.logger.warning(f"Failed to restore treePL tree labels: {e}")
-            return newick
+            return self._annotate_internal_nodes(newick, reverse_mapping)
 
     def _ensure_root_label_in_newick(self, newick: str, root_name: str) -> str:
         """确保 Newick 字符串中包含根节点标签。
@@ -1670,17 +1707,45 @@ class TreePLMethod(DatingMethod[TreePLConfig]):
     ) -> str:
         """仅重新标注内部校准节点（不做叶节点名恢复时的回退）。"""
         try:
-            from ete3 import Tree
+            from dendropy import Tree as _DendropyTree
 
-            tree = Tree(strip_leading_newick_comments(newick), format=1)
+            tree = _DendropyTree.get(
+                data=strip_leading_newick_comments(newick),
+                schema="newick",
+                preserve_underscores=True,
+            )
+            tree.is_rooted = True
+            if reverse_mapping:
+                for leaf in tree.leaf_node_iter():
+                    if leaf.taxon is None:
+                        continue
+                    full_name = reverse_mapping.get(str(leaf.taxon.label))
+                    if full_name:
+                        leaf.taxon.label = full_name
+            lookup = self._taxon_lookup(tree)
             for cal in self._calibrations:
                 if not cal.name or cal.is_root_node:
                     continue
                 if not cal.mrca_leaf_pair or len(cal.mrca_leaf_pair) < 2:
                     continue
+                taxa = []
+                for tip in cal.mrca_leaf_pair:
+                    taxon = lookup.get(str(tip)) or lookup.get(
+                        self._sanitize_name(str(tip))
+                    )
+                    if taxon is None:
+                        break
+                    taxa.append(taxon)
+                if len(taxa) != len(cal.mrca_leaf_pair):
+                    self.logger.warning(
+                        f"Could not annotate calibration node '{cal.name}' in the "
+                        "treePL output tree: one or both tips are not present"
+                    )
+                    continue
                 try:
-                    ancestor = tree.get_common_ancestor(*cal.mrca_leaf_pair)
-                    ancestor.name = cal.name
+                    ancestor = tree.mrca(taxa=taxa)
+                    if ancestor is not None and not ancestor.is_leaf():
+                        ancestor.label = cal.name
                 except Exception as e:
                     # C-8：标不上名字只是"输出树少一个标签"，不值得中止整次运行，
                     # 但静默吞掉会让下游以为该校准没有对应节点，必须留痕。
@@ -1688,9 +1753,13 @@ class TreePLMethod(DatingMethod[TreePLConfig]):
                         f"Could not annotate calibration node '{cal.name}' in the "
                         f"treePL output tree: {e}"
                     )
-            # ete3 没有类型标注：write() 在运行期返回 str，这里把它落到一个
-            # 带标注的局部变量上，避免把 Any 直接交给声明为 str 的返回值。
-            rendered: str = tree.write(format=1)
+            rendered: str = str(
+                tree.as_string(
+                    schema="newick",
+                    suppress_rooting=True,
+                    unquoted_underscores=True,
+                ).strip()
+            )
             return rendered
         except Exception as e:
             self.logger.warning(
@@ -1708,100 +1777,116 @@ class TreePLMethod(DatingMethod[TreePLConfig]):
             return newick
 
         try:
-            from ete3 import Tree
+            from dendropy import Tree as _DendropyTree
 
-            tree = Tree(strip_leading_newick_comments(newick), format=1)
-
-            # 将所有分支长度除以实际使用的乘数
-            for node in tree.traverse():
-                if node.dist is not None:
-                    node.dist /= self._actual_multiplier
-
-            rendered: str = tree.write(format=5)
+            tree = _DendropyTree.get(
+                data=strip_leading_newick_comments(newick),
+                schema="newick",
+                preserve_underscores=True,
+            )
+            tree.is_rooted = True
+            for edge in tree.preorder_edge_iter():
+                if edge.length is not None:
+                    edge.length = float(edge.length) / self._actual_multiplier
+            rendered: str = str(
+                tree.as_string(
+                    schema="newick",
+                    suppress_rooting=True,
+                    unquoted_underscores=True,
+                ).strip()
+            )
             return rendered
-
-        except ImportError:
-            self.logger.warning("ETE3 not available, cannot adjust dated tree lengths")
+        except Exception as e:
+            self.logger.warning(f"Could not adjust dated tree branch lengths: {e}")
             return newick
 
     def _extract_ages_from_tree(self, newick: str) -> Dict[str, NodeAgeEstimate]:
         """
-        从定年树中提取节点年龄
+        从定年树中提取节点年龄（dendropy，不依赖 ete3）。
 
         treePL 输出的定年树以分支长度表示时间（Ma），内部节点通常没有标签。
         这里通过 MRCA 叶节点对重新定位校准节点，并计算节点到根的距离来得到年龄。
         """
-        node_ages = {}
+        node_ages: Dict[str, NodeAgeEstimate] = {}
 
         try:
-            from ete3 import Tree
+            from dendropy import Tree as _DendropyTree
 
-            tree = Tree(strip_leading_newick_comments(newick), format=1)
-            root = tree.get_tree_root()
+            tree = _DendropyTree.get(
+                data=strip_leading_newick_comments(newick),
+                schema="newick",
+                preserve_underscores=True,
+            )
+            tree.is_rooted = True
+            root = tree.seed_node
+            lookup = self._taxon_lookup(tree)
+            root_age = max(
+                float(leaf.distance_from_root()) for leaf in tree.leaf_node_iter()
+            )
 
-            # 树根到最远叶节点的距离即根节点年龄
-            root_age = max(root.get_distance(leaf) for leaf in tree.get_leaves())
+            def _locate_mrca(cal: CalibrationPoint) -> Any:
+                pair = cal.mrca_leaf_pair
+                if not pair and len(cal.resolved_taxa or []) >= 2:
+                    try:
+                        pt = PhylogeneticTree.from_newick(newick)
+                        pair = pt.get_mrca_terminals(cal.resolved_taxa)
+                    except Exception:
+                        pair = None
+                if not pair or len(pair) < 2:
+                    return None
+                taxa = []
+                for tip in pair:
+                    taxon = lookup.get(str(tip)) or lookup.get(
+                        self._sanitize_name(str(tip))
+                    )
+                    if taxon is None:
+                        return None
+                    taxa.append(taxon)
+                return tree.mrca(taxa=taxa)
 
             for cal in self._calibrations:
-                # 根节点校准：直接使用根年龄
                 if cal.is_root_node:
                     node_ages[cal.name] = NodeAgeEstimate(
                         mean_age=root_age, ci_type=CIType.NONE
                     )
                     continue
-
-                # 确定用于定位 MRCA 的叶节点对
-                if cal.mrca_leaf_pair:
-                    tip1, tip2 = cal.mrca_leaf_pair
-                elif len(cal.resolved_taxa) >= 2:
-                    try:
-                        from ..models import PhylogeneticTree
-
-                        pt = PhylogeneticTree.from_newick(newick)
-                        cal_pair = pt.get_mrca_terminals(cal.resolved_taxa)
-                        tip1, tip2 = cal_pair
-                    except Exception:
-                        self.logger.warning(
-                            f"Skipping calibration '{cal.name}' in treePL result extraction: "
-                            f"no mrca_leaf_pair"
-                        )
-                        continue
-                else:
+                if not cal.mrca_leaf_pair and len(cal.resolved_taxa or []) < 2:
                     self.logger.warning(
                         f"Skipping calibration '{cal.name}' in treePL result extraction: "
                         f"no mrca_leaf_pair and insufficient resolved_taxa"
                     )
                     continue
-
                 try:
-                    ancestor = tree.get_common_ancestor(tip1, tip2)
-                    root_to_ancestor = root.get_distance(ancestor)
-                    age = root_age - root_to_ancestor
-
+                    ancestor = _locate_mrca(cal)
+                    if ancestor is None:
+                        self.logger.warning(
+                            f"Could not extract age for {cal.name}: tips not found "
+                            "in the treePL output tree"
+                        )
+                        continue
+                    age = root_age - float(ancestor.distance_from_root())
                     node_ages[cal.name] = NodeAgeEstimate(
                         mean_age=age, ci_type=CIType.NONE
                     )
                 except Exception as e:
                     self.logger.warning(f"Could not extract age for {cal.name}: {e}")
 
-            # 补充未命名的内部节点，使报告能显示全部 7 个内部节点
+            # 补充未命名的内部节点，使报告能显示全部内部节点
             try:
                 calibrated_node_ids = set()
                 for cal in self._calibrations:
                     if cal.is_root_node:
                         calibrated_node_ids.add(id(root))
                         continue
-                    if not cal.mrca_leaf_pair:
-                        continue
-                    tip1, tip2 = cal.mrca_leaf_pair
-                    ancestor = tree.get_common_ancestor(tip1, tip2)
-                    calibrated_node_ids.add(id(ancestor))
+                    ancestor = _locate_mrca(cal)
+                    if ancestor is not None:
+                        calibrated_node_ids.add(id(ancestor))
 
                 idx = 1
-                for node in tree.traverse("postorder"):
+                for node in tree.postorder_node_iter():
                     if node.is_leaf() or id(node) in calibrated_node_ids:
                         continue
-                    age = root_age - root.get_distance(node)
+                    age = root_age - float(node.distance_from_root())
                     if age < 0:
                         continue
                     node_ages[f"internal_node_{idx}"] = NodeAgeEstimate(
@@ -1813,7 +1898,7 @@ class TreePLMethod(DatingMethod[TreePLConfig]):
                     f"Could not extract unnamed internal nodes for treePL: {e}"
                 )
 
-        except ImportError:
-            self.logger.warning("ETE3 not available, cannot extract ages from tree")
+        except Exception as e:
+            self.logger.warning(f"Could not extract ages from treePL tree: {e}")
 
         return node_ages

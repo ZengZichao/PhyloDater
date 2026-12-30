@@ -387,15 +387,23 @@ class PhyloDaterLogger:
         category = kwargs.pop("category", None)
         text = self._as_text(message)
         if category is not None:
-            try:
-                _warnings.warn(text, category, stacklevel=2)
-            except Exception as exc:  # 发警告的通道也不能自己炸掉
+            if isinstance(category, type) and issubclass(category, Warning):
+                try:
+                    _warnings.warn(text, category, stacklevel=2)
+                except Exception as exc:  # 发警告的通道也不能自己炸掉
+                    self._log(
+                        LogLevel.WARNING,
+                        f"{text} (warnings.warn({category!r}) failed: {exc})",
+                        module=module,
+                    )
+                    return
+            else:
                 self._log(
-                    LogLevel.WARNING,
-                    f"{text} (warnings.warn({category!r}) failed: {exc})",
+                    LogLevel.DEBUG,
+                    f"logger.warning category {category!r} is not a Warning "
+                    "subclass; logging the message without warnings.warn",
                     module=module,
                 )
-                return
         self._log(LogLevel.WARNING, text, module=module)
 
     def error(self, message: Any, **kwargs: Any) -> None:

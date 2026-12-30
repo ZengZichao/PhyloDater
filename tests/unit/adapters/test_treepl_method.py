@@ -336,22 +336,9 @@ class TestTreePLMethod:
         newick = "((human:0.001,chimp:0.001):0.002,(mouse:0.003,rat:0.003):0.001);"
         out = method._adjust_dated_tree_lengths(newick)
 
-        # ete3 可用时应按比例除回；不可用（本工作区 Python 3.14 上 ete3 装不上）
-        # 时必须**说出来**并原样返回，而不是静默给出未回退的树。
-        try:
-            from ete3 import Tree as _Ete3Tree  # 仅探测 ete3 在本解释器上能否导入
-
-            ete3_available = _Ete3Tree is not None
-        except Exception:
-            ete3_available = False
-
-        if ete3_available:
-            assert out != newick
-            # ete3/本实现可能输出 1e-06 或 0.000001，两种都要接受
-            assert ("0.000001" in out) or ("1e-06" in out) or ("1e-06" in out.lower())
-        else:
-            assert out == newick
-            assert method.logger.warning.called
+        # 现在走核心依赖 dendropy，不再依赖可选的 ete3
+        assert out != newick
+        assert ("0.000001" in out) or ("1e-06" in out) or ("1e-06" in out.lower())
 
     def test_check_tiny_branches_disabled(self, temp_dir, treepl_config, common_config):
         """测试禁用 tiny branch 检查"""

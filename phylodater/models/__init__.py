@@ -22,7 +22,11 @@ from .constraints import (
     UniformAgeConstraint,
 )
 from .results import ADAPTER_CAPABILITIES, CIType, DatingResult, NodeAgeEstimate
-from .tree import PhylogeneticTree, strip_leading_newick_comments
+from .tree import (
+    PhylogeneticTree,
+    replace_leaf_labels_in_newick,
+    strip_leading_newick_comments,
+)
 
 __all__ = [
     # 约束类型
@@ -48,4 +52,5 @@ __all__ = [
     # 树
     "PhylogeneticTree",
     "strip_leading_newick_comments",
+    "replace_leaf_labels_in_newick",
 ]

@@ -82,30 +82,25 @@ class TestMDCatCatalogEntry:
         assert "categorical distribution" in text
         assert "number of rate categories" in text
 
-    def test_executable_and_conda_name_mismatch_is_recorded_not_hidden(self):
-        """记录（而非静默改）命名不一致：上游入口是 ``md_cat.py``。
+    def test_executable_matches_upstream_script_name(self):
+        """目录入口名与上游 setup.py 的 ``scripts=['md_cat.py']`` 保持一致。
 
-        本目录的 ``executable``/``conda_package`` 都写作 ``mdcat``，而上游
-        setup.py 以 ``scripts=['md_cat.py', 'simulate.py']`` 安装、发行名是
-        ``MD-Cat``（见 MD_Cat.egg-info/PKG-INFO）；anaconda.org 上能查到的
-        ``mdcat`` 是 conda-forge 的终端 Markdown 查看器，与 MD-Cat 无关。
-        适配器实际探测/调用的路径来自配置项 ``software_paths.mdcat_bin``
-        （代码默认 ``mdcat``，config.example.yaml 写 ``MD-Cat``）。三处对齐
-        涉及 adapters/、infrastructure/configuration.py 与文档，属跨文件改动，
-        见交付说明。本测试只钉住"当前值 + 已知不一致"这一事实，避免将来
-        有人只改一处造成第四种写法。
+        上游不在 conda/PyPI 发行，因此安装建议应指向源码安装而不是错误的
+        conda ``mdcat`` 包（那是一个无关的终端 Markdown 查看器）。
         """
         info = SOFTWARE_CATALOG["mdcat"]
-        assert info.executable == "mdcat"  # 已知：与上游入口 md_cat.py 不一致
-        assert info.conda_package == "mdcat"
-        assert "mdcat" in SoftwareDependencyManager.get_install_command("mdcat")
+        assert info.executable == "md_cat.py"
+        assert info.conda_package == ""
+        command = SoftwareDependencyManager.get_install_command("mdcat")
+        assert "No conda package" in command
+        assert "github.com/uym2/MD-Cat" in command
 
     def test_get_install_command_still_resolves_mdcAT(self):
-        """改描述不得破坏按名字查目录（大小写/连字符/下划线归一化）。"""
+        """按名字查目录（大小写/连字符/下划线归一化）仍能命中。"""
         for query in ("mdcat", "MD-Cat", "MD_Cat", "md_cat"):
             command = SoftwareDependencyManager.get_install_command(query)
             assert "not found in catalog" not in command
-            assert "mdcat" in command
+            assert "MD-Cat" in command or "md_cat.py" in command
 
 
 class TestPortableDependencyProbe:

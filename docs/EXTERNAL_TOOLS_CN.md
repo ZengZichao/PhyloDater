@@ -78,8 +78,9 @@ patchelf --set-rpath '$ORIGIN/../lib' "$CONDA_PREFIX/bin/treepl"
 | 自报版本横幅 | `treePL version 1.0`（即使是 2.6.3 构建，上游仍打印 1.0） |
 | 所需动态库 | `libnlopt.so.0`（nlopt 2.7.1） |
 
-PhyloDater 以 `treepl` 名称调用该二进制（配置项
-`software.treepl.treepl_bin`，可用 `--method-args treepl_bin=/abs/path/treepl` 覆盖）。
+PhyloDater 默认以 `treepl` 名称调用该二进制，同时兼容可执行文件名 `treePL`
+（配置项 `software.treepl.treepl_bin`，可用 `--method-args treepl_bin=/abs/path/treePL`
+覆盖）。
 
 ## 4. PATHd8
 
@@ -100,7 +101,8 @@ PATHd8 不打印版本横幅，也不接受 `--version`，因此 PhyloDater 记�
 
 ## 5. r8s 与 pyr8s
 
-若 Python 包 `pyr8s` 可导入，PhyloDater 优先使用它，否则回退到 `r8s` 二进制。解读结果
+显式配置的 `r8s_bin`（指向可执行文件）优先使用原版 `r8s` 二进制；未显式指定时，若
+Python 包 `pyr8s` 可导入则优先使用它，否则回退到 PATH 上的 `r8s` 二进制。解读结果
 时需注意以下行为：
 
 * `pyr8s` **只实现 NPRS**。使用该后端时，配置的 `method`（`PL`、`LNL` 等）会被忽略，

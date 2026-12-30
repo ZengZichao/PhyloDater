@@ -417,6 +417,96 @@ def _nw_write(
     return out + ";" if terminate else out
 
 
+def replace_leaf_labels_in_newick(text: str, mapping: Mapping[str, str]) -> str:
+    """Replace leaf labels in a Newick string while preserving all annotations.
+
+    ``mapping`` maps the **current** leaf label to the new label.  Only labels in
+    leaf position (after ``(`` or ``,``) are rewritten; internal labels, branch
+    lengths, comments (``[&date=...]`` / NHX) and formatting are preserved
+    verbatim.  New labels are quoted with ``_nw_quote`` when needed.
+    """
+    if not text or not mapping:
+        return text
+    simple = {
+        str(old): str(new) for old, new in mapping.items() if str(old) != str(new)
+    }
+    if not simple:
+        return text
+
+    n = len(text)
+    edits: List[Tuple[int, int, str]] = []
+
+    def skip_ws_comments(pos: int) -> int:
+        while pos < n:
+            ch = text[pos]
+            if ch in _WHITESPACE:
+                pos += 1
+            elif ch == "[":
+                pos = _nw_skip_comment(text, pos)
+            else:
+                break
+        return pos
+
+    def skip_suffix(pos: int) -> int:
+        while pos < n:
+            ch = text[pos]
+            if ch in _WHITESPACE:
+                pos += 1
+            elif ch == "[":
+                pos = _nw_skip_comment(text, pos)
+            elif ch == ":":
+                pos += 1
+                while pos < n:
+                    ch2 = text[pos]
+                    if ch2 in _WHITESPACE or ch2 in ",);[":
+                        break
+                    pos += 1
+            else:
+                break
+        return pos
+
+    def parse(pos: int) -> int:
+        pos = skip_ws_comments(pos)
+        if pos < n and text[pos] == "(":
+            pos += 1
+            pos = parse(pos)
+            while True:
+                pos = skip_ws_comments(pos)
+                if pos < n and text[pos] == ",":
+                    pos += 1
+                    pos = parse(pos)
+                    continue
+                break
+            pos = skip_ws_comments(pos)
+            if pos < n and text[pos] == ")":
+                pos += 1
+            pos = skip_ws_comments(pos)
+            if pos < n and text[pos] not in ",);:" and text[pos] != "[":
+                _, pos = _nw_read_label(text, pos)
+            return skip_suffix(pos)
+
+        start = pos
+        label, end = _nw_read_label(text, pos)
+        if label in simple:
+            edits.append((start, end, _nw_quote(simple[label])))
+        return skip_suffix(end)
+
+    try:
+        parse(0)
+    except (_NwParseError, RecursionError):
+        return text
+    if not edits:
+        return text
+    pieces: List[str] = []
+    cursor = 0
+    for start, end, replacement in edits:
+        pieces.append(text[cursor:start])
+        pieces.append(replacement)
+        cursor = end
+    pieces.append(text[cursor:])
+    return "".join(pieces)
+
+
 def _nw_adjacency(root: _NwNode) -> Dict[int, List[Tuple[_NwNode, Optional[float]]]]:
     """无根视角的邻接表：``id(node) -> [(邻居, 边长)]``（根自身的入枝被丢弃）。"""
     adj: Dict[int, List[Tuple[_NwNode, Optional[float]]]] = {}
@@ -1311,8 +1401,15 @@ class PhylogeneticTree:
         for node in root.iter_preorder():
             if node.is_leaf and node.label in mapping:
                 node.label = mapping[node.label]
+        # _nw_parse skips a PAML/PHYLIP header line ("n_species n_trees"); put it
+        # back so PAML 4.8 tree files remain valid after leaf renaming.
+        header = ""
+        lines = self.newick.strip().split("\n")
+        if len(lines) > 1 and _PHYLIP_HEADER_RE.match(lines[0]):
+            header = lines[0].strip() + "\n"
         return PhylogeneticTree(
-            _nw_write(
+            header
+            + _nw_write(
                 root,
                 branch_lengths=True,
                 internal_labels=True,

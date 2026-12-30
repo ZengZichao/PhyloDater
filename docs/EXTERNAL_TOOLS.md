@@ -81,8 +81,9 @@ Reference build properties:
 | self-reported banner | `treePL version 1.0` (upstream prints 1.0 even in the 2.6.3 build) |
 | required shared library | `libnlopt.so.0` (nlopt 2.7.1) |
 
-PhyloDater calls the binary as `treepl` (`software.treepl.treepl_bin`, overridable
-with `--method-args treepl_bin=/abs/path/treepl`).
+PhyloDater defaults to the command name `treepl` and also recognizes `treePL`
+(`software.treepl.treepl_bin`, overridable with
+`--method-args treepl_bin=/abs/path/treePL`).
 
 ## 4. PATHd8
 
@@ -106,8 +107,10 @@ provenance.
 
 ## 5. r8s versus pyr8s
 
-PhyloDater prefers `pyr8s` when the Python package is importable and falls back to
-the `r8s` binary otherwise. Note the following behavior when interpreting results:
+An explicitly configured `r8s_bin` (pointing to an executable) takes precedence and
+runs the original `r8s` binary. Without an explicit binary, PhyloDater prefers
+`pyr8s` when the Python package is importable and otherwise falls back to `r8s` on
+PATH. Note the following behavior when interpreting results:
 
 * `pyr8s` implements **NPRS only**. When it is the active backend, the configured
   `method` (`PL`, `LNL`, …) is ignored and an `EnvironmentWarning` is logged.

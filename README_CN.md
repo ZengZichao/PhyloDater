@@ -39,8 +39,8 @@ PhyloDater 是一个统一的系统发育分子定年平台，整合多种主流
 | 方法 | 描述 | `--method-args` 参数 |
 |------|------|---------------------|
 | **MCMCTree** | PAML 包中的贝叶斯定年工具 | `clock`、`num_runs`、`burnin`、`nsample`、`sampfreq`、`skip_rate_estimation`、`paml_version`、`paml_path`、`mcmctree_bin` |
-| **LSD2** | IQ-TREE2 中的快速定年方法 | `model`、`iqtree_bin`、`clock_sd`、`date_options`、`date_outlier` |
-| **r8s** | 经典分子钟定年工具 | `method`、`smoothing`、`algorithm` |
+| **LSD2** | 原版独立 LSD2 或 IQ-TREE2 `--date` 快速定年 | `backend`、`lsd2_bin`、`lsd2_options`、`sequence_length`、`model`、`iqtree_bin`、`clock_sd`、`date_options`、`date_outlier` |
+| **r8s** | 经典分子钟定年工具 | `method`、`smoothing`、`algorithm`、`r8s_bin` |
 | **treePL** | 基于惩罚似然的定年方法 | `initial_smooth`、`cvstart`、`cvstop`、`cviter`、`cvmultstep` |
 | **PATHd8** | 分子钟校准方法 | （无额外参数） |
 | **wLogDate** | 对数日期定年 | `backward_time`、`num_replicates`、`root_time`、`leaf_time`、`sequence_length`、`max_iter`、`pseudocount`、`zero_branch_len` |
@@ -77,18 +77,23 @@ PhyloDater 是一个统一的系统发育分子定年平台，整合多种主流
 | | `paml_version` | `4.10.8` | 期望的 PAML 发布**系列**；探测到 4.10.x 可通过，4.8 不行 |
 | | `paml_path` | - | PAML 安装目录（推荐），会自动使用 `<paml_path>/bin/mcmctree`，并隔离同版本的 `baseml` 与 `codeml` |
 | | `mcmctree_bin` | `mcmctree` | MCMCTree 可执行文件路径或命令名 |
-| r8s | `method` | `NPRS` | 算法：`NPRS`（默认，两种后端均可用）/ `PL` / `LF`（仅原生 `r8s` 二进制） |
+| r8s | `method` | `NPRS` | 算法：`NPRS`（默认，两种后端均可用）/ `PL` / `LF`（仅原生 `r8s` 二进制）。原版 r8s 1.81 仅支持 `PL`/`LF`，其他值会自动回退到 `PL` 并告警 |
 | | `smoothing` | `None` | 平滑参数（None = 不写入 NEXUS） |
-| | `algorithm` | `TN` | 树搜索算法 |
+| | `algorithm` | `TN` | 树搜索算法。原版 r8s 1.81 仅支持 `TN`，其他值会自动回退到 `TN` 并告警 |
 | | `r8s_bin` | `r8s` | r8s 或 pyr8s 可执行文件的名称或路径 |
 | treePL | `initial_smooth` | `100.0` | 初始平滑参数 |
 | | `cvstart` | `1000.0` | 交叉验证起始值 |
 | | `cvstop` | `0.1` | 交叉验证终止值 |
 | | `cviter` | `10` | CV 迭代次数 |
 | | `cvmultstep` | `0.1` | CV 乘子步长 |
-| LSD2 | `model` | _自动_ | 替换模型；未指定时按比对类型选择（核酸 `GTR+G`，蛋白 `LG+G`）；可显式覆盖，如 `HKY+G` |
-| | `clock_sd` | `0.2` | 分子钟标准差 |
-| | `date_options` | `None` | 附加 IQ-TREE 参数，原样透传——唯一真正进入命令行的通道 |
+| LSD2 | `backend` | `auto` | 后端选择：`auto`（默认，优先独立 `lsd2`，找不到回退 IQ-TREE2 `--date`）/ `lsd2`（强制原版独立 LSD2）/ `iqtree`（强制 IQ-TREE2） |
+| | `lsd2_bin` | `lsd2` | 原版独立 LSD2 可执行文件路径或命令名 |
+| | `lsd2_options` | `None` | 额外透传给独立 LSD2 的命令行选项（按 shell 规则分词） |
+| | `sequence_length` | `None` | 传给 `lsd2 -s` 的序列长度；`None` 时从比对读取，没有比对则用 `1000` 并告警 |
+| | `model` | _自动_ | 替换模型（仅 IQ-TREE2 后端）；未指定时按比对类型选择（核酸 `GTR+G`，蛋白 `LG+G`）；可显式覆盖，如 `HKY+G` |
+| | `clock_sd` | `0.2` | 分子钟标准差（仅 IQ-TREE2 后端，传给 `--clock-sd`） |
+| | `date_outlier` | `None` | 异常值 Z 分数阈值（仅 IQ-TREE2 后端，传给 `--date-outlier`；与区间约束同用时上游可能报错） |
+| | `date_options` | `None` | 附加 IQ-TREE 参数（仅 IQ-TREE2 后端），原样透传 |
 | MD-Cat | `ncat` | `50` | 速率类别数 |
 | | `nrep` | `100` | 随机初始化次数 |
 | | `max_iter` | `100` | 最大 EM 迭代次数 |
@@ -133,10 +138,24 @@ pip install -e .
 各引擎的版本、校验和与具体构建命令：
 [docs/EXTERNAL_TOOLS_CN.md](docs/EXTERNAL_TOOLS_CN.md)。
 
-> **r8s 与 pyr8s 说明**：若 `pyr8s` 可导入，PhyloDater 会优先通过其原生 API 调用。
-> `pyr8s` **只实现 NPRS**，因此配置里的 `method: PL` 会被忽略并告警，且其 `CONSTRAIN`
-> 区间只是参考值而不会被强制执行。若没有 `pyr8s`，则回退到由 `r8s_bin` 指定的命令行
-> `r8s` 二进制。
+> **r8s 与 pyr8s 说明**：若显式配置了 `r8s_bin`（命令行、YAML 或
+> `software_paths.r8s_bin` 指向可执行文件），PhyloDater 会优先使用该原版二进制；
+> 否则若 `pyr8s` 可导入，会通过其原生 API 调用。`pyr8s` **只实现 NPRS**，因此配置里的
+> `method: PL` 会被忽略并告警，且其 `CONSTRAIN` 区间只是参考值而不会被强制执行。
+> 若未配置显式二进制且没有 `pyr8s`，则回退到 PATH 上的 `r8s`。原版 r8s 1.81 仅接受
+> `method=PL|LF` 与 `algorithm=TN`，不支持的配置会自动归一化为 `PL`/`TN` 并告警。
+> PhyloDater 也兼容 r8s 1.81 成功时仍返回退出码 1 的行为，并通过输出中的
+> `!FATAL ERROR!` 判定真实失败。原版 r8s 通路会自动安全化长/特殊字符的叶名并在结果
+> 树中还原。
+>
+> **LSD2 后端说明**：`backend: auto`（默认）优先使用独立 `lsd2` 二进制（`lsd2_bin`，
+> 例如 `/path/to/lsd2/bin/lsd2_unix`；仅找到 `lsd2_unix` 时也会自动识别），找不到时回退
+> 到 IQ-TREE2 `--date`（`iqtree2` 未找到时也会尝试 `iqtree`）。需要固定后端时可用
+> `backend: iqtree` 或 `backend: lsd2`。独立 LSD2 的时间树写在 `<prefix>.date.nexus`
+> 中，PhyloDater 会解析该文件及其 `[&date=...]` 注解，而不是分支长度并非时间轴的
+> `.nwk` 输出。根校准可单独使用；叶名中的引号/空白会被安全化并在结果树中还原；
+> 无根树会自动加 `-r a` 估计根位置。IQ-TREE 3.0.x 接受 `--date` 却不执行定年，
+> PhyloDater 会检测缺失时间树并报错提示升级或改用独立 LSD2。
 
 ### 使用 Conda
 
@@ -599,8 +618,9 @@ software_paths:
   # 如需精确指定某个版本的二进制（例如 PATH 中有同名命令），可写完整路径：
   # mcmctree_bin: /opt/paml-4.10.8/bin/mcmctree
   iqtree_bin: /path/to/iqtree2
+  lsd2_bin: /path/to/lsd2/bin/lsd2_unix
   r8s_bin: /path/to/r8s
-  treepl_bin: /path/to/treepl
+  treepl_bin: /path/to/treePL
   pathd8_bin: /path/to/PATHd8
 
 software:
@@ -615,14 +635,17 @@ software:
     nsample: 50000
 
   r8s:
-    method: pl
+    method: PL        # 原版 r8s 1.81 仅支持 PL/LF + TN
     smoothing: 1000
 
   treepl:
     initial_smooth: 100
 
   lsd2:
-    model: GTR+G   # 核酸模型；蛋白比对请改用 LG+G
+    backend: lsd2     # auto / lsd2 / iqtree
+    lsd2_bin: /path/to/lsd2/bin/lsd2_unix
+    sequence_length: 800
+    # model: GTR+G    # 仅 IQ-TREE2 后端；蛋白比对请改用 LG+G
 ```
 
 配置优先级：默认值 < YAML 文件 < 命令行参数。PhyloDater 会对所有值做类型检查，并按各方法的 schema 校验。

@@ -42,14 +42,20 @@ def external_available(name: str) -> bool:
 
             return True
         except ImportError:
-            return shutil.which("launch_wLogDate.py") is not None
+            return any(
+                shutil.which(cmd) is not None
+                for cmd in ("launch_wLogDate.py", "wlogdate")
+            )
     if name == "mdcat":
         try:
             from emd.emd_normal_lib import MDCat  # noqa: F401
 
             return True
         except ImportError:
-            return shutil.which("mdcat") is not None
+            return any(
+                shutil.which(cmd) is not None
+                for cmd in ("md_cat.py", "mdcat", "md-cat", "MD-Cat")
+            )
     if name == "r8s":
         try:
             from pyr8s.core import RateAnalysis  # noqa: F401
@@ -58,9 +64,14 @@ def external_available(name: str) -> bool:
         except ImportError:
             return shutil.which("r8s") is not None
     if name == "lsd2":
-        return shutil.which("iqtree2") is not None or shutil.which("iqtree") is not None
+        return any(
+            shutil.which(cmd) is not None
+            for cmd in ("lsd2", "lsd2_unix", "iqtree2", "iqtree")
+        )
     if name == "pathd8":
         return shutil.which("PATHd8") is not None or shutil.which("pathd8") is not None
+    if name == "treepl":
+        return shutil.which("treePL") is not None or shutil.which("treepl") is not None
     return shutil.which(name) is not None
 
 

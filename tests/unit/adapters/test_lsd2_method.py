@@ -577,12 +577,19 @@ class TestLSD2InputGeneration:
         with pytest.raises(CalibrationError, match="no age_constraint"):
             method.prepare_inputs(tree, [_cal("Empty", None, ("A", "B"))])
 
-    def test_zero_internal_calibrations_still_raises(self, method, tree):
-        """只有尾日期、无内部节点校准：保留原有的响亮失败"""
-        with pytest.raises(CalibrationError, match="at least one internal node"):
-            method.prepare_inputs(
-                tree, [_cal("Root", FixedAgeConstraint(90.0), None, True)]
-            )
+    def test_root_only_calibration_is_allowed(self, method, tree):
+        """根校准单独存在即可给出绝对时间（LSD2 实测支持），不得误报失败"""
+        method.prepare_inputs(
+            tree, [_cal("Root", FixedAgeConstraint(90.0), None, True)]
+        )
+        constraints = self._constraint_lines(method)
+        assert len(constraints) == 1
+        assert constraints[0].endswith("\t-90.0")
+
+    def test_no_calibrations_still_raises(self, method, tree):
+        """完全没有节点校准时仍然响亮失败"""
+        with pytest.raises(CalibrationError, match="at least one calibration"):
+            method.prepare_inputs(tree, [])
 
     def test_repeated_prepare_inputs_does_not_accumulate_warnings(self, method, tree):
         """每次 prepare_inputs 重置警告列表，避免同一降级被记录多次"""
@@ -592,3 +599,304 @@ class TestLSD2InputGeneration:
         method.prepare_inputs(tree, cals)
 
         assert len(method._warnings) == first
+
+
+class TestLSD2StandaloneBackend:
+    """原版独立 lsd2（v2.4.4）后端适配测试。"""
+
+    @pytest.fixture
+    def temp_dir(self):
+        temp_path = Path(tempfile.mkdtemp(prefix="lsd2_standalone_test_"))
+        yield temp_path
+        shutil.rmtree(temp_path, ignore_errors=True)
+
+    def _method(self, temp_dir, **kwargs):
+        cfg_kwargs = {"backend": "lsd2", "lsd2_bin": "lsd2"}
+        cfg_kwargs.update(kwargs)
+        return LSD2Method(
+            LSD2Config(**cfg_kwargs), temp_dir, common_config=CommonConfig()
+        )
+
+    @patch("phylodater.adapters.lsd2_method.ProcessRunner")
+    def test_validate_auto_prefers_standalone_lsd2(self, mock_runner_class, temp_dir):
+        mock_runner = Mock()
+        mock_runner.check_executable.side_effect = (
+            lambda exe: exe == "/opt/lsd2/bin/lsd2"
+        )
+        mock_runner.get_version.return_value = "lsd2 v.2.4.4"
+        mock_runner_class.return_value = mock_runner
+
+        method = self._method(temp_dir, backend="auto", lsd2_bin="/opt/lsd2/bin/lsd2")
+        assert method.validate_environment() is True
+        assert method._backend == "lsd2"
+        assert method.software_version == "lsd2 v.2.4.4"
+        mock_runner.get_version.assert_called_with("/opt/lsd2/bin/lsd2", "-V")
+
+    @patch("phylodater.adapters.lsd2_method.ProcessRunner")
+    def test_validate_auto_falls_back_to_iqtree(self, mock_runner_class, temp_dir):
+        mock_runner = Mock()
+        mock_runner.check_executable.side_effect = lambda exe: exe == "iqtree2"
+        mock_runner.get_version.return_value = "IQ-TREE version 2.3.6"
+        mock_runner_class.return_value = mock_runner
+
+        method = self._method(temp_dir, backend="auto")
+        assert method.validate_environment() is True
+        assert method._backend == "iqtree"
+        mock_runner.get_version.assert_called_with("iqtree2", "--version")
+
+    @patch("phylodater.adapters.lsd2_method.ProcessRunner")
+    def test_validate_explicit_iqtree_does_not_switch_to_lsd2(
+        self, mock_runner_class, temp_dir
+    ):
+        mock_runner = Mock()
+        mock_runner.check_executable.return_value = True
+        mock_runner.get_version.return_value = "IQ-TREE version 2.3.6"
+        mock_runner_class.return_value = mock_runner
+
+        method = self._method(temp_dir, backend="iqtree")
+        assert method.validate_environment() is True
+        assert method._backend == "iqtree"
+
+    def test_standalone_constraint_value_uses_native_lsd2_syntax(self, temp_dir):
+        method = self._method(temp_dir)
+        assert (
+            method._standalone_constraint_value(FixedAgeConstraint(80.0), "X")
+            == "-80.0"
+        )
+        assert (
+            method._standalone_constraint_value(UniformAgeConstraint(70.0, 90.0), "X")
+            == "b(-90.0,-70.0)"
+        )
+        assert (
+            method._standalone_constraint_value(SoftLowerBoundConstraint(60.0), "X")
+            == "u(-60.0)"
+        )
+        assert (
+            method._standalone_constraint_value(MaximumAgeConstraint(50.0), "X")
+            == "l(-50.0)"
+        )
+
+    def test_prepare_inputs_writes_lsd2_date_file(self, temp_dir):
+        method = self._method(temp_dir)
+        tree = PhylogeneticTree(TEST_NEWICK)
+        method.prepare_inputs(
+            tree,
+            [
+                _cal("U", UniformAgeConstraint(70.0, 90.0), ("A", "B")),
+                _cal("Root", FixedAgeConstraint(200.0), is_root=True),
+            ],
+        )
+        lines = (method.work_dir / "constraints.date").read_text().strip().splitlines()
+        assert lines[0] == str(len(lines) - 1)
+        assert "A\t0" in lines and "D\t0" in lines
+        assert "mrca(A,B) b(-90.0,-70.0)" in lines
+        # 根分裂为 (A,B)|(C,D)，代表叶对必须跨根：A,C
+        assert "mrca(A,C) -200.0" in lines
+
+    def test_parse_results_reads_date_nexus_and_returns_newick(self, temp_dir):
+        method = self._method(temp_dir)
+        method.prepare_inputs(
+            PhylogeneticTree(TEST_NEWICK),
+            [
+                _cal("U", UniformAgeConstraint(70.0, 90.0), ("A", "B")),
+                _cal("Root", FixedAgeConstraint(200.0), is_root=True),
+            ],
+        )
+        nex = method.work_dir / "lsd2_run.date.nexus"
+        nex.write_text(
+            "#NEXUS\nBegin trees;\n"
+            'tree 1 = ((A[&date="0"]:40,B[&date="0"]:40)[&date="-40"]:60,'
+            '(C[&date="0"]:50,D[&date="0"]:50)[&date="-50"]:50)[&date="-100"];\n'
+            "End;\n"
+        )
+        method._input_files["timetree_nex"] = nex
+
+        result = method.parse_results()
+
+        assert result.dated_tree_newick.startswith("((")
+        assert not result.dated_tree_newick.startswith("#NEXUS")
+        assert result.node_ages["U"].mean_age == 40.0
+        assert result.node_ages["Root"].mean_age == 100.0
+
+    @patch("phylodater.adapters.lsd2_method.ProcessRunner")
+    def test_execute_standalone_builds_command_and_collects_outputs(
+        self, mock_runner_class, temp_dir
+    ):
+        method = self._method(temp_dir, sequence_length=800, lsd2_options="--verbose 1")
+        tree = PhylogeneticTree(TEST_NEWICK)
+        method.prepare_inputs(tree, [_cal("U", FixedAgeConstraint(80.0), ("A", "B"))])
+        captured = {}
+
+        def fake_run(cmd, **kwargs):
+            captured["cmd"] = list(cmd)
+            (method.work_dir / "lsd2_run").write_text("rate 0.001\n")
+            (method.work_dir / "lsd2_run.date.nexus").write_text(
+                "#NEXUS\nBegin trees;\ntree 1 = ((A,B),C,D);\nEnd;\n"
+            )
+            (method.work_dir / "lsd2_run.nwk").write_text("((A,B),C,D);\n")
+            result = Mock()
+            result.returncode = 0
+            result.stdout = "ok"
+            result.stderr = ""
+            return result
+
+        mock_runner = Mock()
+        mock_runner.run.side_effect = fake_run
+        mock_runner_class.return_value = mock_runner
+
+        assert method.execute() is True
+        cmd = captured["cmd"]
+        assert cmd[:9] == [
+            "lsd2",
+            "-i",
+            "input_tree.nwk",
+            "-d",
+            "constraints.date",
+            "-s",
+            "800",
+            "-o",
+            "lsd2_run",
+        ]
+        assert cmd[9:] == ["--verbose", "1"]
+        assert method._input_files["timetree_nex"].name == "lsd2_run.date.nexus"
+        assert method._input_files["timetree_nwk"].name == "lsd2_run.nwk"
+        assert method._input_files["result"].name == "lsd2_run"
+        assert (method.work_dir / "lsd2_run.log").read_text().startswith("ok")
+
+
+class TestLSD2SafeTipNames:
+    """LSD2 keeps Newick quotes as part of labels and its date tokenizer splits on
+    whitespace, so quoted/whitespace-bearing tip names must be sanitized and the
+    original names restored in the dated tree."""
+
+    @pytest.fixture
+    def temp_dir(self):
+        temp_path = Path(tempfile.mkdtemp(prefix="lsd2_names_"))
+        yield temp_path
+        shutil.rmtree(temp_path, ignore_errors=True)
+
+    def _method(self, temp_dir, backend="iqtree"):
+        return LSD2Method(
+            LSD2Config(backend=backend, model="GTR+G"),
+            temp_dir,
+            common_config=CommonConfig(nthreads=1),
+        )
+
+    def test_quoted_and_spaced_tip_names_are_mapped_consistently(self, temp_dir):
+        method = self._method(temp_dir)
+        tree = PhylogeneticTree("(('A one':0.1,'B/two':0.1)'AB':0.2,'C':0.1);")
+        cals = [
+            _cal("AB", UniformAgeConstraint(70.0, 90.0), ("A one", "B/two")),
+            _cal("Root", FixedAgeConstraint(100.0), None, True),
+        ]
+        method.prepare_inputs(tree, cals)
+
+        tree_text = (method.work_dir / "input_tree.nwk").read_text()
+        date_text = (method.work_dir / "constraints.date").read_text()
+        mapped_a = method._tip_name_map["A one"]
+        assert mapped_a != "A one" and " " not in mapped_a
+        assert f"'{mapped_a}'" not in tree_text
+        assert f"{mapped_a}\t0" in date_text
+        assert f"{mapped_a},{method._tip_name_map['B/two']}\t-90.0:-70.0" in date_text
+
+    def test_original_tip_names_are_restored_in_dated_tree(self, temp_dir):
+        method = self._method(temp_dir)
+        tree = PhylogeneticTree("(('A one':0.1,'B/two':0.1):0.2,'C':0.1);")
+        cals = [_cal("AB", FixedAgeConstraint(80.0), ("A one", "B/two"))]
+        method.prepare_inputs(tree, cals)
+        mapped_a = method._tip_name_map["A one"]
+        mapped_b = method._tip_name_map["B/two"]
+        method._input_files["timetree_nex"] = method.work_dir / "lsd2_run.timetree.nex"
+        method._input_files["timetree_nex"].write_text(
+            "#NEXUS\nbegin trees;\n"
+            f'tree 1 = (({mapped_a}[&date="0"]:40,{mapped_b}[&date="0"]:40)'
+            '[&date="-80"]:20,C[&date="0"]:100)[&date="-100"];\nend;\n'
+        )
+        result = method.parse_results()
+        assert "A one" in result.dated_tree_newick
+        assert "B/two" in result.dated_tree_newick
+        assert "*_*" not in result.dated_tree_newick
+        assert result.node_ages["AB"].mean_age == pytest.approx(80.0)
+
+    def test_standalone_tree_written_from_quoted_newick(self, temp_dir):
+        method = self._method(temp_dir, backend="lsd2")
+        tree = PhylogeneticTree("(('A one':0.1,'B/two':0.1):0.2,'C':0.1);")
+        cals = [_cal("AB", FixedAgeConstraint(80.0), ("A one", "B/two"))]
+        method.prepare_inputs(tree, cals)
+        tree_text = (method.work_dir / "input_tree.nwk").read_text()
+        assert "'" not in tree_text
+        assert method._tip_name_map["A one"] in tree_text
+
+
+class TestLSD2ExecutionOptions:
+    """IQ-TREE options and unrooted-tree handling."""
+
+    @pytest.fixture
+    def temp_dir(self):
+        temp_path = Path(tempfile.mkdtemp(prefix="lsd2_opts_"))
+        yield temp_path
+        shutil.rmtree(temp_path, ignore_errors=True)
+
+    @patch("phylodater.adapters.lsd2_method.ProcessRunner")
+    def test_iqtree_forwards_clock_sd_and_date_outlier(
+        self, mock_runner_class, temp_dir
+    ):
+        method = LSD2Method(
+            LSD2Config(
+                backend="iqtree",
+                model="GTR+G",
+                clock_sd=0.15,
+                date_outlier="3",
+            ),
+            temp_dir,
+            common_config=CommonConfig(nthreads=1),
+        )
+        method.prepare_inputs(
+            PhylogeneticTree(TEST_NEWICK),
+            [_cal("U", FixedAgeConstraint(80.0), ("A", "B"))],
+        )
+        # Execute needs an alignment; write a tiny one.
+        aln = method.work_dir / "alignment.fasta"
+        aln.write_text(">A\nACGT\n>B\nACGT\n")
+        method._input_files["alignment"] = aln
+        captured = {}
+
+        def fake_run(cmd, **kwargs):
+            captured["cmd"] = list(cmd)
+            (method.work_dir / "lsd2_run.timetree.nex").write_text("((A,B),C,D);")
+            r = Mock(returncode=0, stdout="", stderr="")
+            return r
+
+        mock_runner_class.return_value.run.side_effect = fake_run
+        assert method.execute() is True
+        cmd = captured["cmd"]
+        assert cmd[cmd.index("--clock-sd") + 1] == "0.15"
+        assert cmd[cmd.index("--date-outlier") + 1] == "3"
+
+    @patch("phylodater.adapters.lsd2_method.ProcessRunner")
+    def test_standalone_adds_r_a_for_unrooted_tree(self, mock_runner_class, temp_dir):
+        method = LSD2Method(
+            LSD2Config(backend="lsd2", lsd2_bin="lsd2"),
+            temp_dir,
+            common_config=CommonConfig(nthreads=1),
+        )
+        # Root has three children -> unrooted.
+        tree = PhylogeneticTree("(A:0.1,B:0.1,C:0.1,D:0.1);")
+        method.prepare_inputs(
+            tree, [_cal("Root", FixedAgeConstraint(90.0), None, True)]
+        )
+        captured = {}
+
+        def fake_run(cmd, **kwargs):
+            captured["cmd"] = list(cmd)
+            (method.work_dir / "lsd2_run").write_text("delta 0.001\n")
+            (method.work_dir / "lsd2_run.date.nexus").write_text(
+                "#NEXUS\nBegin trees;\ntree 1 = ((A,B),C,D);\nEnd;\n"
+            )
+            (method.work_dir / "lsd2_run.nwk").write_text("((A,B),C,D);\n")
+            return Mock(returncode=0, stdout="", stderr="")
+
+        mock_runner_class.return_value.run.side_effect = fake_run
+        assert method.execute() is True
+        cmd = captured["cmd"]
+        assert cmd[cmd.index("-r") + 1] == "a"
