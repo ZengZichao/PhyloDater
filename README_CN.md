@@ -6,7 +6,7 @@
 
 [![PyPI](https://img.shields.io/pypi/v/phylodater.svg)](https://pypi.org/project/phylodater/)
 [![Python Versions](https://img.shields.io/badge/python-3.9%E2%80%933.14-blue.svg)](https://pypi.org/project/phylodater/)
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23066788.svg)](https://doi.org/10.5281/zenodo.23066788)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25820638.svg)](https://doi.org/10.5281/zenodo.25820638)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 > **版本**：0.1.2 | **许可证**：MIT License
@@ -839,7 +839,7 @@ python scripts/run_reference_benchmark.py   # 七个引擎对真值评分
 
 如果你在研究中使用了 PhyloDater，请引用：
 
-> Zeng, Zichao, & Wang, Yinzhao. (2026). PhyloDater: a unified platform integrating multiple methods for phylogenetic molecular dating. GitHub repository. https://github.com/ZengZichao/PhyloDater (ORCID: 0000-0001-6553-970X; 0000-0001-8715-1386) · DOI: [10.5281/zenodo.23066788](https://doi.org/10.5281/zenodo.23066788)
+> Zeng, Zichao, & Wang, Yinzhao. (2026). PhyloDater: a unified platform integrating multiple methods for phylogenetic molecular dating. GitHub repository. https://github.com/ZengZichao/PhyloDater (ORCID: 0000-0001-6553-970X; 0000-0001-8715-1386) · DOI: [10.5281/zenodo.25820638](https://doi.org/10.5281/zenodo.25820638)
 
 BibTeX 格式：
 ```bibtex
@@ -848,7 +848,7 @@ BibTeX 格式：
   title = {PhyloDater: a unified platform integrating multiple methods for phylogenetic molecular dating},
   year = {2026},
   url = {https://github.com/ZengZichao/PhyloDater},
-  doi = {10.5281/zenodo.23066788},
+  doi = {10.5281/zenodo.25820638},
   version = {0.1.2},
   note = {ORCID: 0000-0001-6553-970X (Z. Zeng); 0000-0001-8715-1386 (Y. Wang)}
 }

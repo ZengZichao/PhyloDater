@@ -10,24 +10,23 @@ metadata below.
 > Zeng, Zichao, & Wang, Yinzhao. (2026). PhyloDater: a unified platform integrating
 > multiple methods for phylogenetic molecular dating (Version 0.1.2) [Software].
 > GitHub. https://github.com/ZengZichao/PhyloDater
+> Version DOI (v0.1.2): 10.5281/zenodo.25820638 (https://doi.org/10.5281/zenodo.25820638)
 > Concept DOI: 10.5281/zenodo.23066788 (https://doi.org/10.5281/zenodo.23066788)
-> Latest archived version DOI (v0.1.1): 10.5281/zenodo.25475128 (https://doi.org/10.5281/zenodo.25475128)
 > ORCID: 0000-0001-6553-970X (Z. Zeng); 0000-0001-8715-1386 (Y. Wang)
 
 ## Archived software citation (Zenodo, concept DOI)
 
 The Zenodo concept DOI below always resolves to the latest archived PhyloDater
 version. For a version-pinned reference, use the version DOI of that release.
-The v0.1.2 version DOI will be added here once Zenodo archives the release.
 
 > Zeng, Zichao, & Wang, Yinzhao. (2026). PhyloDater: a unified platform integrating
-> multiple methods for phylogenetic molecular dating (Version 0.1.1) [Software]. Zenodo.
-> https://doi.org/10.5281/zenodo.25475128
+> multiple methods for phylogenetic molecular dating (Version 0.1.2) [Software]. Zenodo.
+> https://doi.org/10.5281/zenodo.25820638
 
 | Identifier | Value | Points at |
 |---|---|---|
+| Version DOI (v0.1.2) | `10.5281/zenodo.25820638` | v0.1.2 as archived |
 | Concept DOI (all versions) | `10.5281/zenodo.23066788` | latest archived PhyloDater version |
-| Version DOI (v0.1.2) | pending | v0.1.2 once archived on Zenodo |
 | Version DOI (v0.1.1) | `10.5281/zenodo.25475128` | v0.1.1 as archived |
 | Version DOI (v0.1.0) | `10.5281/zenodo.23067037` | v0.1.0 as archived |
 | Source tag | https://github.com/ZengZichao/PhyloDater/releases/tag/v0.1.2 | the v0.1.2 GitHub release |
@@ -40,7 +39,7 @@ The v0.1.2 version DOI will be added here once Zenodo archives the release.
   title = {PhyloDater: a unified platform integrating multiple methods for phylogenetic molecular dating},
   year = {2026},
   url = {https://github.com/ZengZichao/PhyloDater},
-  doi = {10.5281/zenodo.23066788},
+  doi = {10.5281/zenodo.25820638},
   version = {0.1.2},
   note = {ORCID: 0000-0001-6553-970X (Z. Zeng); 0000-0001-8715-1386 (Y. Wang)}
 }
